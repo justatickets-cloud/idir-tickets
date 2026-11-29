@@ -2073,7 +2073,7 @@ function loadGuides(shows) {
     const slug = guideSlug(meta, f);
     const r = parseRelated(meta.related);
     const ids = new Set(), genres = {};
-    if (r) shows.forEach(s => { if (relatedMatch(r, s)) { ids.add(String(s.id)); const g = categorySlug(s.section); genres[g] = (genres[g] || 0) + 1; } });
+    if (r && (r.secs || r.nameRe || r.descRe || r.folder)) shows.forEach(s => { if (relatedMatch(r, s)) { ids.add(String(s.id)); const g = categorySlug(s.section); genres[g] = (genres[g] || 0) + 1; } });
     return { slug, url: '/magazine/' + slug + '/', title: meta.title || slug, date: meta.date || '', r, ids, genres };
   });
   return GUIDES.length;
@@ -2109,35 +2109,40 @@ function moreGuidesBlock(slug) {
 function relatedBlock(meta, shows) {
   const r = parseRelated(meta.related);
   if (!r) return '';
-  const today = ymdStr(israelToday());
+  // min=N: רק מועדים בעוד N ימים ומעלה (להזמנה מוקדמת)
+  const today = r.min ? ymdStr(addDays(israelToday(), +r.min)) : ymdStr(israelToday());
+  const h2 = r.min ? 'כדאי להזמין כבר עכשיו' : 'בקרוב בלוח';
   const hits = (shows || []).filter(s => {
     if (!s._url) return false;
     if (!relatedMatch(r, s)) return false;
     return (s.Seances || []).some(z => z.date >= today && !seanceSoldOut(z) && (!r.city || z.city === r.city));
   }).map(s => ({ s, next: (s.Seances || []).filter(z => z.date >= today && !seanceSoldOut(z) && (!r.city || z.city === r.city)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)) }))
-    .sort((a, b) => a.next[0].date.localeCompare(b.next[0].date)).slice(0, 10);
+    .sort((a, b) => a.next[0].date.localeCompare(b.next[0].date))
+    // ברשימת הזמנה מוקדמת: מופע אחד לכל תאריך ועד 2 לכל קטגוריה, כדי שהרשימה תהיה מגוונת
+    .filter(function (x) { if (!r.min) return true; const d = x.next[0].date, c = x.s.section; if (this.d.has(d) || (this.c[c] || 0) >= 2) return false; this.c[c] = (this.c[c] || 0) + 1; this.d.add(d); return true; }, { d: new Set(), c: {} })
+    .slice(0, 10);
   const more = meta.more ? `<p><a href="${esc(meta.more)}">לכל המופעים בנושא בלוח ההופעות ›</a></p>` : '';
-  if (!hits.length) return `<h2>בקרוב בלוח</h2><p>כרגע אין בלוח מופעים קרובים בנושא הזה. הלוח מתעדכן כל יום.</p>${more}`;
+  if (!hits.length) return `<h2>${h2}</h2><p>כרגע אין בלוח מופעים קרובים בנושא הזה. הלוח מתעדכן כל יום.</p>${more}`;
   const items = hits.map(({ s, next }) => {
     const z = next[0];
     const extra = next.length > 1 ? ` · ועוד ${next.length - 1} מועדים` : '';
     const dd = x => String(x || '').replace(/(\d)\s*[—–]\s*(\d)/g, '$1/$2').replace(/\s+[—–-]\s+|\s*[—–]\s*/g, ', ');
     return `<li><a href="${esc(s._url)}"><strong>${escText(dd(s.name))}</strong></a> · ${formatDate(z.date)}${z.city ? ', ' + escText(z.city) : ''}${z.hall ? ' · ' + escText(dd(z.hall)) : ''}${extra}</li>`;
   }).join('\n');
-  return `<h2>בקרוב בלוח</h2><p>המופעים הקרובים בנושא, לפי התאריך הקרוב. הרשימה מתעדכנת כל יום.</p><ul>${items}</ul>${more}`;
+  return `<h2>${h2}</h2><p>${r.min ? `מופעים שמתקיימים בעוד ${r.min} ימים ומעלה, לפי התאריך הקרוב. הרשימה מתעדכנת כל יום.` : 'המופעים הקרובים בנושא, לפי התאריך הקרוב. הרשימה מתעדכנת כל יום.'}</p><ul>${items}</ul>${more}`;
 }
 
 // תאריך עדכון אמיתי למדריכי המגזין: נשמר hash של רשימת "בקרוב בלוח" לכל כתבה.
 // כשהרשימה משתנה, dateModified הוא היום. הקובץ נכתב רק עם MAG_STATE_WRITE=1 (ב-Action של סנכרון הפיד).
 const MAG_STATE_FILE = path.join(__dirname, 'content', 'magazine-modified.json');
 let MAG_STATE = null, MAG_STATE_DIRTY = false;
-function magModified(slug, published, block) {
+function magModified(slug, published, block, baseline) {
   if (!MAG_STATE) { try { MAG_STATE = JSON.parse(fs.readFileSync(MAG_STATE_FILE, 'utf8')); } catch (e) { MAG_STATE = {}; } }
   const h = require('crypto').createHash('md5').update(block).digest('hex').slice(0, 12);
   const prev = MAG_STATE[slug];
   let d;
   if (prev && prev.h === h) d = prev.d;
-  else { d = prev ? ymdStr(israelToday()) : published; MAG_STATE[slug] = { h, d }; MAG_STATE_DIRTY = true; }
+  else { d = prev ? ymdStr(israelToday()) : (baseline || published); MAG_STATE[slug] = { h, d }; MAG_STATE_DIRTY = true; }
   return d > published ? d : published;
 }
 function saveMagState() {
@@ -2315,7 +2320,7 @@ ${median ? `<li><strong>מחירים:</strong> מחיר הכרטיס הזול ב
     schemaType: 'Article',
     title: 'הצגות ילדים: המדריך המלא לכל ההצגות והמופעים לילדים בישראל',
     description: `${kids.length} הצגות ומופעים לילדים ב-${cities.length} ערים: הצגות תיאטרון, מיני אופרות, מחזות זמר, מחול ושעת סיפור, עם מועדים ומחירים מעודכנים.`,
-    date: today,
+    date: '2026-10-17',
     author: BRAND.nameHe,
     image: (opAll.find(x => x.s.image) || kids.find(x => x.s.image) || { s: {} }).s.image || '',
     bodyHtml: [intro, groupHtml, opHtml, restHtml, cityHtml, tips, outro].join('\n'),
@@ -2385,7 +2390,7 @@ ${featured.map(f => `<h3><a href="${esc(f.x.s._url)}">${escText(f.x.s.name)}</a>
     schemaType: 'Article',
     title: g.title,
     description: `${items.length} ${g.noun} ב-2027 (${g.lead}) לפי חודשים, עם מועדים, ערים ומחירים מעודכנים.`,
-    date: ymdStr(israelToday()),
+    date: '2026-10-18',
     author: BRAND.nameHe,
     image: img,
     bodyHtml: [intro, featuredHtml, monthsHtml, citiesHtml, tipsHtml, outro].join('\n'),
@@ -2631,7 +2636,7 @@ ${list(music)}
 }
 
 // עמוד שאלות ותשובות נצחי (FAQ) — מבוסס על הנהלים הרשמיים של מערכת ההזמנות
-function faqArticle() {
+function faqArticle(shows) {
   const faq = [
     { q: 'מתי ואיך מקבלים את הכרטיסים לאחר ההזמנה?', a: `רוב הכרטיסים במערכת הם כרטיסים דיגיטליים עם ברקוד. מיד לאחר התשלום נשלח לכתובת המייל שהזנתם אישור הזמנה הכולל כפתור לצפייה בכרטיסים, כאשר הברקודים עצמם נפתחים ביום המופע. בנוסף, יום לפני המועד או ביום המופע נשלחת הודעת SMS עם הכרטיסים האלקטרוניים למספר הנייד שהוזן בהזמנה. בכל שלב אפשר לפתוח את הכרטיסים גם דרך אזור "ההזמנות שלי" באתר ההזמנות. אין צורך באיסוף פיזי מקופה.` },
     { q: 'איך מזמינים ומשלמים, והאם אפשר לפרוס לתשלומים?', a: `בעמוד המופע לוחצים על הכפתור "רכישת כרטיסים". קיימים שני סוגי כרטיסים: מקומות מסומנים, שבהם בוחרים את המושב במפת האולם, או כרטיסי כניסה חופשית ללא מקום שמור, שבהם בוחרים את כמות הכרטיסים. התשלום מתבצע בכרטיס אשראי בלבד, דרך עמוד תשלום מאובטח ומוצפן המועבר ישירות לחברת האשראי, כך שפרטי הכרטיס אינם נשמרים במערכת. ניתן לפרוס את הסכום למספר תשלומים ללא ריבית.` },
@@ -2655,7 +2660,7 @@ ${faq.map(f => `<details class="faq-item"><summary>${escText(f.q)}</summary><div
     date: '2026-08-20',
     author: BRAND.nameHe,
     image: '',
-    bodyHtml,
+    bodyHtml: bodyHtml + relatedBlock({ related: 'min=30' }, shows),
   };
 }
 
@@ -2820,11 +2825,18 @@ ${grid}`;
 
 function buildMagazine(shows) {
   const mdArticles = loadMdArticles(shows);
+  const generated = [hanukkah2026Article(shows), sukkot2026Article(shows), weekendArticle(shows), familyWeekendArticle(shows), kidsShowsGuide(shows), ...GUIDES_2027.map(g => guide2027Article(shows, g)), venuesSeatingGuide(), festivals2027Article(shows), mustSee2027Article(shows), faqArticle(shows)].filter(Boolean);
+  // מדריכים שנבנים מהפיד: תאריך עדכון לפי שינוי ברשימת הקישורים שבהם (אותו מנגנון כמו בכתבות md)
+  generated.forEach(a => {
+    if (a.schemaType !== 'Article' || a.modified) return;
+    const links = [...new Set((a.bodyHtml.match(/href="[^"]+"/g) || []))].sort().join('|');
+    a.modified = magModified(a.slug, a.date, links, ymdStr(israelToday())); // בלי היסטוריה: הרשימה בטוח השתנתה מאז הפרסום
+  });
   saveMagState();
-  const generated = [hanukkah2026Article(shows), sukkot2026Article(shows), weekendArticle(shows), familyWeekendArticle(shows), kidsShowsGuide(shows), ...GUIDES_2027.map(g => guide2027Article(shows, g)), venuesSeatingGuide(), festivals2027Article(shows), mustSee2027Article(shows), faqArticle()].filter(Boolean);
   const genSlugs = new Set(generated.map(a => a.slug));
   let articles = [...generated, ...mdArticles.filter(a => !genSlugs.has(a.slug))];
-  articles.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  const lastDate = a => (a.modified && a.modified > a.date ? a.modified : a.date) || '';
+  articles.sort((a, b) => String(lastDate(b)).localeCompare(String(lastDate(a))));
 
   const used = new Set();
   articles.forEach(a => {
@@ -2841,7 +2853,7 @@ function buildMagazine(shows) {
     <article class="mag-card">
       <a class="mag-card-media" href="${esc(a.url)}">${a.image ? `<img loading="lazy" src="${esc(a.image)}" alt="${esc(a.title)}">` : ''}</a>
       <div class="mag-card-body">
-        <span class="mag-card-date">${formatDate(a.date)}</span>
+        <span class="mag-card-date">${a.modified && a.modified > a.date ? 'עודכן ' + formatDate(a.modified) : formatDate(a.date)}</span>
         <h3 class="mag-card-title"><a href="${esc(a.url)}">${escText(a.title)}</a></h3>
         <p class="mag-card-desc">${escText(a.description)}</p>
         <a class="mag-card-link" href="${esc(a.url)}">קראו עוד ›</a>

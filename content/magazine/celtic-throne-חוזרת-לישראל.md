@@ -5,6 +5,7 @@ slug: celtic-throne-חוזרת-לישראל
 date: 2026-10-20
 author: מערכת איידיר כרטיסים
 image: https://bravo.israelinfo.co.il/show/image/87489.jpg
+related: section=הופעות מחול ובלט; name=Celtic|Ireland
 ---
 
 זוכרים את להקת המחול האירי Celtic Throne? בקיץ 2025 הם היו המופע הבינלאומי הגדול הראשון שהגיע לסיבוב הופעות בישראל מאז השבעה באוקטובר. הם לא באו למרות המלחמה, הם באו בגללה, כדי לתמוך ולחזק.
