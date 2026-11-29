@@ -2127,18 +2127,41 @@ function relatedBlock(meta, shows) {
   return `<h2>בקרוב בלוח</h2><p>המופעים הקרובים בנושא, לפי התאריך הקרוב. הרשימה מתעדכנת כל יום.</p><ul>${items}</ul>${more}`;
 }
 
+// תאריך עדכון אמיתי למדריכי המגזין: נשמר hash של רשימת "בקרוב בלוח" לכל כתבה.
+// כשהרשימה משתנה, dateModified הוא היום. הקובץ נכתב רק עם MAG_STATE_WRITE=1 (ב-Action של סנכרון הפיד).
+const MAG_STATE_FILE = path.join(__dirname, 'content', 'magazine-modified.json');
+let MAG_STATE = null, MAG_STATE_DIRTY = false;
+function magModified(slug, published, block) {
+  if (!MAG_STATE) { try { MAG_STATE = JSON.parse(fs.readFileSync(MAG_STATE_FILE, 'utf8')); } catch (e) { MAG_STATE = {}; } }
+  const h = require('crypto').createHash('md5').update(block).digest('hex').slice(0, 12);
+  const prev = MAG_STATE[slug];
+  let d;
+  if (prev && prev.h === h) d = prev.d;
+  else { d = prev ? ymdStr(israelToday()) : published; MAG_STATE[slug] = { h, d }; MAG_STATE_DIRTY = true; }
+  return d > published ? d : published;
+}
+function saveMagState() {
+  if (!process.env.MAG_STATE_WRITE || !MAG_STATE_DIRTY) return;
+  const sorted = {}; Object.keys(MAG_STATE).sort().forEach(k => { sorted[k] = MAG_STATE[k]; });
+  fs.writeFileSync(MAG_STATE_FILE, JSON.stringify(sorted, null, 1) + '\n', 'utf8');
+}
+
 function loadMdArticles(shows) {
   const dir = path.join(__dirname, 'content', 'magazine');
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir).filter(f => f.endsWith('.md')).map(f => {
     const { meta, body } = parseFrontmatter(fs.readFileSync(path.join(dir, f), 'utf8'));
     const slug0 = guideSlug(meta, f);
-    const bodyHtml = mdToHtml(body) + relatedBlock(meta, shows) + moreGuidesBlock(slug0);
+    const rel = relatedBlock(meta, shows);
+    const bodyHtml = mdToHtml(body) + rel + moreGuidesBlock(slug0);
+    const date = meta.date || new Date().toISOString().slice(0, 10);
     return {
       slug: slug0,
       title: meta.title || 'ללא כותרת',
       description: meta.description || stripTags(bodyHtml).slice(0, 155),
-      date: meta.date || new Date().toISOString().slice(0, 10),
+      date,
+      modified: rel ? magModified(slug0, date, rel) : date,
+      schemaType: 'Article',
       author: meta.author || BRAND.nameHe,
       image: meta.image || '',
       bodyHtml,
@@ -2289,6 +2312,7 @@ ${median ? `<li><strong>מחירים:</strong> מחיר הכרטיס הזול ב
   const outro = `<p>לכל הצגות הילדים בלוח, כולל סינון לפי עיר ותאריך, היכנסו ל<a href="/kids/">עמוד הצגות הילדים</a>. לבילוי הקרוב, ראו גם את <a href="/magazine/${encodeURI('הצגות-ילדים-ומופעים-לסוף-השבוע')}/">הצגות הילדים לסוף השבוע</a>.</p>`;
   return {
     slug: 'הצגות-ילדים-המדריך-המלא',
+    schemaType: 'Article',
     title: 'הצגות ילדים: המדריך המלא לכל ההצגות והמופעים לילדים בישראל',
     description: `${kids.length} הצגות ומופעים לילדים ב-${cities.length} ערים: הצגות תיאטרון, מיני אופרות, מחזות זמר, מחול ושעת סיפור, עם מועדים ומחירים מעודכנים.`,
     date: today,
@@ -2358,6 +2382,7 @@ ${featured.map(f => `<h3><a href="${esc(f.x.s._url)}">${escText(f.x.s.name)}</a>
   const img = (featured[0] && featured[0].x.s.image) || (items.find(x => x.s.image) || { s: {} }).s.image || '';
   return {
     slug: g.slug,
+    schemaType: 'Article',
     title: g.title,
     description: `${items.length} ${g.noun} ב-2027 (${g.lead}) לפי חודשים, עם מועדים, ערים ומחירים מעודכנים.`,
     date: ymdStr(israelToday()),
@@ -2433,7 +2458,7 @@ function magArticlePage(a) {
     headline: a.title,
     description: a.description,
     datePublished: a.date,
-    dateModified: a.date,
+    dateModified: a.modified || a.date,
     image: a.image || undefined,
     author: { '@type': 'Organization', name: BRAND.nameHe, url: BRAND.domain },
     publisher: { '@type': 'Organization', name: BRAND.nameHe, url: BRAND.domain, logo: { '@type': 'ImageObject', url: BRAND.domain + '/assets/logo.svg' } },
@@ -2452,7 +2477,7 @@ function magArticlePage(a) {
   <div class="wrap mag-wrap">
     <nav class="breadcrumb"><a href="/">בית</a> <span>›</span> <a href="/magazine/">מגזין</a> <span>›</span> <span class="current">${escText(a.title)}</span></nav>
     <h1 class="mag-title">${escText(a.title)}</h1>
-    <p class="mag-byline">מאת ${escText(a.author)} · ${formatDate(a.date)}</p>
+    <p class="mag-byline">מאת ${escText(a.author)} · ${formatDate(a.date)}${a.modified && a.modified > a.date ? ` · רשימת המופעים עודכנה ב${formatDate(a.modified)}` : ''}</p>
     ${a.image ? `<figure class="mag-hero"><img src="${esc(a.image)}" alt="${esc(a.title)}"></figure>` : ''}
     <div class="mag-body rte">${a.bodyHtml}</div>
     <p class="mag-back"><a href="/magazine/">‹ חזרה למגזין</a></p>
@@ -2795,6 +2820,7 @@ ${grid}`;
 
 function buildMagazine(shows) {
   const mdArticles = loadMdArticles(shows);
+  saveMagState();
   const generated = [hanukkah2026Article(shows), sukkot2026Article(shows), weekendArticle(shows), familyWeekendArticle(shows), kidsShowsGuide(shows), ...GUIDES_2027.map(g => guide2027Article(shows, g)), venuesSeatingGuide(), festivals2027Article(shows), mustSee2027Article(shows), faqArticle()].filter(Boolean);
   const genSlugs = new Set(generated.map(a => a.slug));
   let articles = [...generated, ...mdArticles.filter(a => !genSlugs.has(a.slug))];
