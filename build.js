@@ -1973,8 +1973,11 @@ function loadEnrichments() {
   catch (e) { ENRICHMENTS = {}; }
 }
 // החלפת טקסט הפיד של בראבו בנוסח שלנו, כשהמקור משובש: about = פסקאות במקום description, announce = שורת הפתיחה
+// תמונות שבראבו מחק אחרי סוף המופע (404). עותק שמור אצלנו ב-assets/
+const IMAGE_OVERRIDES = { '87489': '/assets/celtic-throne-mystery-of-ireland.jpg' };
 function applyFeedOverrides(shows) {
   shows.forEach(show => {
+    if (IMAGE_OVERRIDES[String(show.id)]) show.image = BRAND.domain + IMAGE_OVERRIDES[String(show.id)];
     const e = ENRICHMENTS[String(show.id)];
     if (typeof show.announce === 'string') show.announce = show.announce.replace(/ בקופת בראבו/g, '');
     if (!e) return;
