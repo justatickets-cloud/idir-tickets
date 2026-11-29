@@ -1666,6 +1666,7 @@ function buildGenrePages(shows) {
     <nav class="breadcrumb"><a href="/">בית</a> <span>›</span> <span class="current">${escText(section)}</span></nav>
     <h1 class="hub-title">${escText(h1)}</h1>
     ${genreSeoBlock(slug)}
+    ${genreGuidesBlock(slug, list, sections)}
     <p class="show-lead">${escText(aiLede)}</p>
     <div class="results-head"><span class="results-count">${list.length} מופעים</span></div>
     <div class="grid" id="results">\n${cards}\n</div>
@@ -1934,6 +1935,7 @@ function buildVenuePages() {
     <nav class="breadcrumb"><a href="/">בית</a> <span>›</span> <span>אולמות</span> <span>›</span> <span class="current">${escText(v.hall)}</span></nav>
     <h1 class="hub-title">${escText(v.hall)}</h1>
     <p class="show-lead">${escText(aiLede)}</p>
+    <p class="genre-guides">לפני שבוחרים מקום: <a href="/magazine/מדריך-אולמות-הופעות-איפה-כדאי-לשבת/">מדריך האולמות, איפה כדאי לשבת ›</a></p>
     <p class="hub-intro">לוח המופעים והאירועים הקרובים ב${escText(v.hall)}${loc ? ' · ' + escText(loc) : ''}. מועדים, מחירים וכרטיסים מעודכנים בזמן אמת.</p>
     <div class="results-head"><span class="results-count">${v.shows.length} מופעים</span></div>
     ${v.shows.length ? `<div class="grid" id="results">\n${cards}\n</div>` : hubEmpty()}
@@ -2041,29 +2043,86 @@ function mdToHtml(md) {
 // בלוק "בקרוב בלוח" לכתבות נצחיות: מתעדכן בכל בנייה מהפיד, כך שהכתבה לא מתיישנת.
 // frontmatter: related: section=הופעות מחול ובלט,מחזמר; name=נרות|מחווה; desc=קומדיה; folder=purim
 //              more: /dance-ballet/   (קישור לכל המופעים בנושא)
-function relatedBlock(meta, shows) {
-  if (!meta.related) return '';
+function parseRelated(str) {
+  if (!str) return null;
   const r = {};
-  meta.related.split(';').forEach(p => { const i = p.indexOf('='); if (i > 0) r[p.slice(0, i).trim()] = p.slice(i + 1).trim(); });
-  const secs = r.section ? r.section.split(',').map(x => x.trim()) : null;
-  const nameRe = r.name ? new RegExp(r.name) : null;
-  const descRe = r.desc ? new RegExp(r.desc) : null;
+  str.split(';').forEach(p => { const i = p.indexOf('='); if (i > 0) r[p.slice(0, i).trim()] = p.slice(i + 1).trim(); });
+  r.secs = r.section ? r.section.split(',').map(x => x.trim()) : null;
+  r.nameRe = r.name ? new RegExp(r.name) : null;
+  r.descRe = r.desc ? new RegExp(r.desc) : null;
+  return r;
+}
+// האם מופע שייך לנושא של כתבה (בלי בדיקת תאריכים)
+function relatedMatch(r, s) {
+  const inSec = r.secs && r.secs.includes(s.section), inName = r.nameRe && r.nameRe.test(s.name);
+  if ((r.secs || r.nameRe) && !inSec && !inName) return false;
+  if (r.descRe && !r.descRe.test(s.name + ' ' + stripTags(s.description || ''))) return false;
+  if (r.folder && !(s.filters || []).some(f => f && f.folder === r.folder)) return false;
+  return true;
+}
+
+/* מדריכי המגזין (content/magazine/*.md) לקישורים פנימיים: עמוד מופע, עמוד קטגוריה, "עוד במגזין".
+   נטען לפני בניית עמודי המופעים. ids = המופעים בנושא, genres = ספירה לפי קטגוריה. */
+let GUIDES = [];
+function guideSlug(meta, f) { return meta.slug || slugify(meta.title || f.replace(/\.md$/, '')); }
+function loadGuides(shows) {
+  const dir = path.join(__dirname, 'content', 'magazine');
+  if (!fs.existsSync(dir)) return 0;
+  GUIDES = fs.readdirSync(dir).filter(f => f.endsWith('.md')).map(f => {
+    const { meta } = parseFrontmatter(fs.readFileSync(path.join(dir, f), 'utf8'));
+    const slug = guideSlug(meta, f);
+    const r = parseRelated(meta.related);
+    const ids = new Set(), genres = {};
+    if (r) shows.forEach(s => { if (relatedMatch(r, s)) { ids.add(String(s.id)); const g = categorySlug(s.section); genres[g] = (genres[g] || 0) + 1; } });
+    return { slug, url: '/magazine/' + slug + '/', title: meta.title || slug, date: meta.date || '', r, ids, genres };
+  });
+  return GUIDES.length;
+}
+// בעמוד מופע: עד 2 מדריכים שהמופע בנושא שלהם, הממוקד ביותר קודם
+function showGuidesBlock(show) {
+  const g = GUIDES.filter(x => x.ids.has(String(show.id))).sort((a, b) => a.ids.size - b.ids.size).slice(0, 2);
+  return g.map(x => '<p class="show-guide">📖 מדריך המגזין: <a href="' + esc(x.url) + '">' + escText(x.title) + ' ›</a></p>').join('');
+}
+// בעמוד קטגוריה: מדריכים עם 2 מופעים לפחות מהקטגוריה (או שהקטגוריה מוגדרת בהם), עד 4
+const GENRE_EXTRA_GUIDES = {
+  kids: [{ url: '/magazine/הצגות-ילדים-המדריך-המלא/', title: 'הצגות ילדים: המדריך המלא' }],
+};
+function genreGuidesBlock(slug, list, sections) {
+  const ids = new Set(list.map(s => String(s.id)));
+  const g = GUIDES.map(x => ({ x, n: [...x.ids].filter(i => ids.has(i)).length, own: !!(x.r && x.r.secs && x.r.secs.some(sec => sections[sec])) }))
+    .filter(o => o.own || (o.n >= 2 && o.n / o.x.ids.size >= 0.25)).sort((a, b) => (b.own - a.own) || (b.n - a.n)).slice(0, 4).map(o => o.x);
+  const all = [...(GENRE_EXTRA_GUIDES[slug] || []), ...g];
+  if (!all.length) return '';
+  return '<p class="genre-guides">כדאי לקרוא לפני שבוחרים: ' + all.map(x => '<a href="' + esc(x.url) + '">' + escText(x.title) + '</a>').join(' · ') + '</p>';
+}
+// בסוף כתבה: 3 כתבות מאותו תחום (חפיפה בקטגוריות), ואם חסר, החדשות ביותר
+function moreGuidesBlock(slug) {
+  const me = GUIDES.find(x => x.slug === slug);
+  if (!me) return '';
+  const score = o => Object.keys(me.genres).reduce((n, k) => n + Math.min(me.genres[k], o.genres[k] || 0), 0);
+  const picks = GUIDES.filter(x => x.slug !== slug && x.r).map(x => ({ x, sc: score(x) }))
+    .sort((a, b) => (b.sc - a.sc) || String(b.x.date).localeCompare(String(a.x.date))).slice(0, 3).map(o => o.x);
+  if (!picks.length) return '';
+  return '<h2>עוד במגזין</h2><ul class="mag-more">' + picks.map(x => '<li><a href="' + esc(x.url) + '">' + escText(x.title) + '</a></li>').join('') + '</ul>';
+}
+
+function relatedBlock(meta, shows) {
+  const r = parseRelated(meta.related);
+  if (!r) return '';
   const today = ymdStr(israelToday());
   const hits = (shows || []).filter(s => {
     if (!s._url) return false;
-    const inSec = secs && secs.includes(s.section), inName = nameRe && nameRe.test(s.name);
-    if ((secs || nameRe) && !inSec && !inName) return false;
-    if (descRe && !descRe.test(s.name + ' ' + stripTags(s.description || ''))) return false;
-    if (r.folder && !(s.filters || []).some(f => f && f.folder === r.folder)) return false;
-    return (s.Seances || []).some(z => z.date >= today && !seanceSoldOut(z));
-  }).map(s => ({ s, next: (s.Seances || []).filter(z => z.date >= today && !seanceSoldOut(z)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)) }))
+    if (!relatedMatch(r, s)) return false;
+    return (s.Seances || []).some(z => z.date >= today && !seanceSoldOut(z) && (!r.city || z.city === r.city));
+  }).map(s => ({ s, next: (s.Seances || []).filter(z => z.date >= today && !seanceSoldOut(z) && (!r.city || z.city === r.city)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)) }))
     .sort((a, b) => a.next[0].date.localeCompare(b.next[0].date)).slice(0, 10);
   const more = meta.more ? `<p><a href="${esc(meta.more)}">לכל המופעים בנושא בלוח ההופעות ›</a></p>` : '';
   if (!hits.length) return `<h2>בקרוב בלוח</h2><p>כרגע אין בלוח מופעים קרובים בנושא הזה. הלוח מתעדכן כל יום.</p>${more}`;
   const items = hits.map(({ s, next }) => {
     const z = next[0];
     const extra = next.length > 1 ? ` · ועוד ${next.length - 1} מועדים` : '';
-    return `<li><a href="${esc(s._url)}"><strong>${escText(s.name)}</strong></a> · ${formatDate(z.date)}${z.city ? ', ' + escText(z.city) : ''}${z.hall ? ' · ' + escText(z.hall) : ''}${extra}</li>`;
+    const dd = x => String(x || '').replace(/(\d)\s*[—–]\s*(\d)/g, '$1/$2').replace(/\s+[—–-]\s+|\s*[—–]\s*/g, ', ');
+    return `<li><a href="${esc(s._url)}"><strong>${escText(dd(s.name))}</strong></a> · ${formatDate(z.date)}${z.city ? ', ' + escText(z.city) : ''}${z.hall ? ' · ' + escText(dd(z.hall)) : ''}${extra}</li>`;
   }).join('\n');
   return `<h2>בקרוב בלוח</h2><p>המופעים הקרובים בנושא, לפי התאריך הקרוב. הרשימה מתעדכנת כל יום.</p><ul>${items}</ul>${more}`;
 }
@@ -2073,9 +2132,10 @@ function loadMdArticles(shows) {
   if (!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir).filter(f => f.endsWith('.md')).map(f => {
     const { meta, body } = parseFrontmatter(fs.readFileSync(path.join(dir, f), 'utf8'));
-    const bodyHtml = mdToHtml(body) + relatedBlock(meta, shows);
+    const slug0 = guideSlug(meta, f);
+    const bodyHtml = mdToHtml(body) + relatedBlock(meta, shows) + moreGuidesBlock(slug0);
     return {
-      slug: meta.slug || slugify(meta.title || f.replace(/\.md$/, '')),
+      slug: slug0,
       title: meta.title || 'ללא כותרת',
       description: meta.description || stripTags(bodyHtml).slice(0, 155),
       date: meta.date || new Date().toISOString().slice(0, 10),
@@ -3507,6 +3567,7 @@ function buildShow(show) {
       <p class="show-lead">${aiLede}${escText(scheduleSummary)}</p>
       <h2>על המופע</h2>
       <div class="rte">${safeHtml(show.description)}</div>
+      ${showGuidesBlock(show)}
     </section>
 
     <aside class="show-aside">
@@ -4117,6 +4178,10 @@ span.btn-soldout{cursor:default}
 .faq-hint a:hover{color:var(--plum);opacity:1}
 .faq-hint-center{text-align:center;margin-top:18px}
 .mag-note{display:block;margin-top:10px;padding:10px 14px;background:var(--bg);border-right:3px solid var(--gold);border-radius:6px;color:var(--muted);font-style:italic;font-size:14px}
+.show-guide{margin:16px 0 0;padding:10px 14px;background:rgba(109,31,75,.06);border-radius:10px;font-weight:600}
+.show-guide a,.genre-guides a,.mag-more a{color:var(--plum);font-weight:700}
+.genre-guides{margin:0 0 16px;line-height:1.9}
+.mag-more{padding-inline-start:20px;line-height:2}
 .mag-back{margin-top:30px;padding-top:20px;border-top:1px solid var(--line)}
 .mag-back a{color:var(--plum);font-weight:700}
 @media(max-width:860px){
@@ -4568,6 +4633,7 @@ function run() {
   HANUKKAH_SHOWS = shows.filter(isHanukkahShow);
   ALL_LIVE_SHOWS = shows;
   console.log(`· קישורים לאתר ברוסית: ${loadAltUrls()} (${Object.keys(ALT_BY_ID).length} מופעים)`);
+  console.log(`· מדריכי מגזין לקישורים פנימיים: ${loadGuides(shows)}`);
   shows.forEach(buildShow);
   const endedShows = loadEndedShows(shows);
   ENDED_KEPT_IDS = new Set(endedShows.map(x => String(x.id)));
