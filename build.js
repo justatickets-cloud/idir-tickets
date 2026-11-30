@@ -800,19 +800,21 @@ function buildHubPages(shows) {
       { name: cfg.h1, url: canonical },
     ]);
     const cards = matched.map(showCard).join('\n');
+    // עמוד שנה: חלוקה לחודשים לפי המועד הראשון באותה שנה, סינון לפי סוג, "הצג עוד" בכל חודש
+    const byMonth = cfg.when === 'year-2027' && matched.length ? yearMonthsBody(matched, '2027') : null;
 
     const body = `
 <article class="hub">
   <div class="wrap">
     <nav class="breadcrumb"><a href="/">בית</a> <span>›</span> <span class="current">${escText(cfg.h1)}</span></nav>
     <h1 class="hub-title">${escText(cfg.h1)}</h1>
-    <p class="hub-intro">${escText(cfg.intro)}</p>
+    <p class="hub-intro">${escText(cfg.intro)}${byMonth ? ' הלוח מסודר לפי חודשים, מהמועד הקרוב ביותר.' : ''}</p>
     <div class="results-head">
       <span class="results-count">${matched.length} מופעים</span>
     </div>
-    ${matched.length ? `<div class="grid">\n${cards}\n</div>` : hubEmpty()}
+    ${byMonth ? byMonth.html : matched.length ? `<div class="grid">\n${cards}\n</div>` : hubEmpty()}
   </div>
-</article>`;
+</article>${byMonth ? '\n' + YEAR_SCRIPT : ''}`;
 
     const html = page({ title: cfg.title, description: cfg.desc, canonical, head: crumb, body });
     fs.writeFileSync(path.join(BRAND.outDir, `${cfg.slug}.html`), html, 'utf8');
@@ -931,6 +933,52 @@ function nearLinks(cfg) {
 
 // "הצג עוד": CITY_FIRST כרטיסים גלויים, השאר נפתחים ב-10
 const MORE_BTN_SCRIPT = `<script>(function(){var b=document.getElementById('more-btn');if(!b)return;b.addEventListener('click',function(){var h=[].slice.call(document.querySelectorAll('#results .card.is-more'));h.slice(0,10).forEach(function(c){c.classList.remove('is-more')});var r=h.length-10;if(r<=0)b.parentNode.removeChild(b);else b.textContent='הצג עוד ('+r+')'})})();</script>`;
+
+// עמוד שנה (הופעות 2027): קבוצות לפי חודש, שורת סוגים לסינון, ו"הצג עוד" שפותח את כל החודש
+const YEAR_FIRST = 12;
+const YEAR_SCRIPT = `<script>(function(){
+var secs=[].slice.call(document.querySelectorAll('.y-secs .chip'));
+[].forEach.call(document.querySelectorAll('.y-more'),function(b){b.addEventListener('click',function(){var g=document.getElementById(b.getAttribute('data-grid'));[].forEach.call(g.querySelectorAll('.card.is-more'),function(c){c.classList.remove('is-more')});b.parentNode.removeChild(b)})});
+secs.forEach(function(ch){ch.addEventListener('click',function(){var v=ch.getAttribute('data-sec');secs.forEach(function(c){c.classList.toggle('is-active',c===ch)});
+[].forEach.call(document.querySelectorAll('.y-more'),function(b){b.parentNode.removeChild(b)});
+[].forEach.call(document.querySelectorAll('.y-grid'),function(g){var n=0;[].forEach.call(g.querySelectorAll('.card'),function(c){c.classList.remove('is-more');var ok=!v||c.getAttribute('data-section')===v;c.classList.toggle('hk-out',!ok);if(ok)n++});var s=g.closest('.hk-section');if(s)s.classList.toggle('hk-out',!n)});
+[].forEach.call(document.querySelectorAll('.y-months a'),function(a){var s=document.querySelector(a.getAttribute('href'));a.classList.toggle('hk-out',!!(s&&s.classList.contains('hk-out')))})})});
+})();</script>`;
+function yearMonthsBody(matched, y) {
+  const inYear = z => String(z.date).slice(0, 4) === y;
+  const list = matched.map(s => {
+    const win = (s.Seances || []).filter(inYear).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+    return { show: s, win, next: win[0] && win[0].date };
+  }).filter(x => x.next).sort((a, b) => a.next.localeCompare(b.next) || String(a.show.name).localeCompare(String(b.show.name), 'he'));
+  const months = {};
+  list.forEach(x => { const m = x.next.slice(5, 7); (months[m] = months[m] || []).push(x); });
+  const keys = Object.keys(months).sort();
+  const secCount = {};
+  list.forEach(x => { if (x.show.section) secCount[x.show.section] = (secCount[x.show.section] || 0) + 1; });
+  const secs = Object.keys(secCount).filter(s => secCount[s] >= 3).sort((a, b) => secCount[b] - secCount[a]);
+  const mName = m => MONTHS[+m - 1];
+  const nav = `<nav class="hk-days y-months" aria-label="קפיצה לחודש"><span class="hk-days-label">לפי חודש:</span>
+      ${keys.map(m => `<a class="chip" href="#m-${m}">${mName(m)} (${months[m].length})</a>`).join('\n      ')}
+    </nav>`;
+  const secChips = secs.length > 1 ? `<div class="hk-days y-secs" role="group" aria-label="סינון לפי סוג"><span class="hk-days-label">לפי סוג:</span>
+      <button type="button" class="chip is-active" data-sec="">הכל</button>
+      ${secs.map(s => `<button type="button" class="chip" data-sec="${esc(s)}">${escText(s)} (${secCount[s]})</button>`).join('\n      ')}
+    </div>` : '';
+  const sections = keys.map(m => {
+    const L = months[m], id = 'y-grid-' + m;
+    // הכרטיס מציג את המועד הראשון בשנה הזו (לא מועד מוקדם יותר)
+    const cardsHtml = L.map((x, i) => showCard({ ...x.show, Seances: x.win, dateFrom: x.next })
+      .replace('<article class="card', `<article class="card${i < YEAR_FIRST ? '' : ' is-more'}`)).join('\n');
+    const more = L.length > YEAR_FIRST
+      ? `<p class="more-wrap"><button type="button" class="btn btn-primary more-btn y-more" data-grid="${id}">עוד ${L.length - YEAR_FIRST} מופעים ב${mName(m)}</button></p>` : '';
+    return `<section class="hk-section y-month" id="m-${m}">
+      <h2 class="section-title">${mName(m)} ${y} <span class="results-count">(${L.length})</span></h2>
+      <div class="grid y-grid" id="${id}">\n${cardsHtml}\n</div>
+      ${more}
+    </section>`;
+  }).join('\n    ');
+  return { html: `${nav}\n    ${secChips}\n    ${sections}` };
+}
 
 function cardsWithMore(list) {
   const cards = list.map((x, i) => {
@@ -2505,10 +2553,6 @@ function magArticlePage(a) {
 
 // כתבת עומק נצחית: הפסטיבלים והאירועים הגדולים של 2027 (First-mover SEO)
 function festivals2027Article(shows) {
-  const linkV = (kw, label) => {
-    const v = VENUE_REGISTRY.find(x => x.hall.includes(kw) && x.shows.length > 0);
-    return v ? `<a href="${esc(v.url)}">${escText(label)}</a>` : `<strong>${escText(label)}</strong>`;
-  };
   // CRO: מלאי מופעי 2027 עם כפתור רכישה ישיר לקופה (אפס חיכוך, לא הפניה לעמוד המופע)
   const is2027 = s => String(s.date).slice(0, 4) === '2027';
   const first2027 = sh => (sh.Seances || []).filter(is2027).map(s => s.date).sort()[0] || '';
@@ -2539,38 +2583,57 @@ function festivals2027Article(shows) {
     ? `<h2>כל מופעי 2027, להזמנה מיידית</h2>\n<p>${s2027.length} אירועים כבר פתוחים להזמנה. בחרו את המופע ולחצו "הזמן עכשיו" כדי לעבור ישירות לרכישה מאובטחת.</p>\n<div class="grid">\n${s2027.map(buyCard).join('\n')}\n</div>`
     : '';
   const image = (s2027.find(s => s.image) || VENUE_REGISTRY.flatMap(v => v.shows).find(s => s.image) || {}).image || '';
-  const bodyHtml = `<p>שנת 2027 מסתמנת כבר עכשיו כאחת מעונות התרבות העמוסות והמרתקות שידעה ישראל. אמנים בינלאומיים גדולים מסמנים חזרה לבמות המקומיות, פסטיבלי הענק הפתוחים ממשיכים לצבור תאוצה, והביקוש לכרטיסים למופעים המבוקשים צפוי להיות גבוה מאי פעם. מי שמכיר את עולם ההופעות יודע: ההיערכות המוקדמת היא ההבדל בין לתפוס מקום בשורה הראשונה לבין להישאר בחוץ. ריכזנו עבורכם מדריך מקיף לכל מה שצפוי בשנת 2027, לפי עונות וז'אנרים, יחד עם טיפים מנצחים להזמנת כרטיסים חכמה ומוקדמת.</p>
+  // הכול מחושב מהפיד: פסטיבלים וסדרות לפי שם המופע, חודשים לפי מועדים. בלי טענות שאין להן מקור.
+  const ses27 = sh => (sh.Seances || []).filter(is2027).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+  const monthCount = {};
+  s2027.forEach(sh => ses27(sh).forEach(z => { const m = +String(z.date).slice(5, 7); monthCount[m] = (monthCount[m] || 0) + 1; }));
+  const topMonths = Object.keys(monthCount).sort((a, b) => monthCount[b] - monthCount[a]).slice(0, 2).sort((a, b) => a - b);
+  const totalSes = Object.values(monthCount).reduce((a, b) => a + b, 0);
+  const SERIES_RE = /פסטיבל|(^|\s)מ?סדרת\s|ג'אז חם/;
+  const majority = topMonths.reduce((a, m) => a + monthCount[m], 0) * 2 > totalSes;
+  const groups = {};
+  s2027.forEach(sh => {
+    const parts = String(sh.name).split(/\s+[-—–]\s+/);
+    const label = parts.slice(1).find(p => SERIES_RE.test(p)) || (SERIES_RE.test(parts[0]) && !/חנוכה/.test(sh.name) ? parts[0] : '');
+    if (!label || /חנוכה/.test(label)) return;
+    const key = label.replace(/(\d{4})\s*[-—–]\s*(\d{4})/g, '$1/$2').replace(/^מסדרת\s/, 'סדרת ').trim();
+    (groups[key] = groups[key] || []).push(sh);
+  });
+  const cityName = c => heProse(cityByName[c] ? cityByName[c].name : c);
+  const seriesLi = sh => {
+    const ss = ses27(sh); const cities = [...new Set(ss.map(z => z.city).filter(Boolean))].map(cityName);
+    const more = ss.length > 1 ? ` (${ss.length} מועדים${cities.length > 1 ? `, ב${cities.slice(0, 4).join(', ')}` : ''})` : '';
+    return `<li><a href="${esc(sh._url)}">${escText(noDash(sh.name))}</a>: ${formatDate(ss[0].date)}${cities.length === 1 ? `, ${escText(cities[0])}` : ''}${escText(more)}</li>`;
+  };
+  const gKeys = Object.keys(groups).sort((a, b) => ses27(groups[a][0])[0].date.localeCompare(ses27(groups[b][0])[0].date));
+  const seriesHtml = gKeys.length
+    ? `<h2>פסטיבלים וסדרות עם מועדים בשנת 2027</h2>\n<p>אלה הפסטיבלים וסדרות ההופעות שכבר יש להם מועדים בלוח. הרשימה נבנית מהלוח הרשמי ומתעדכנת בכל יום.</p>\n` +
+      gKeys.map(k => `<h3>${escText(k)}</h3>\n<ul>\n${groups[k].sort((a, b) => ses27(a)[0].date.localeCompare(ses27(b)[0].date)).map(seriesLi).join('\n')}\n</ul>`).join('\n')
+    : '';
+  const y27 = encodeURI('הופעות-2027');
+  const monthLinks = Object.keys(monthCount).sort((a, b) => a - b)
+    .map(m => `<a href="/${y27}#m-${String(m).padStart(2, '0')}">${MONTHS[m - 1]}</a>`).join(' · ');
+  const multiCity = s2027.filter(sh => new Set(ses27(sh).map(z => z.city)).size > 1).length;
+  const bodyHtml = `<p>בלוח שלנו יש כבר ${s2027.length} מופעים, הצגות וקונצרטים עם ${totalSes} מועדים בשנת 2027. ${majority ? 'רוב המועדים' : 'הכי הרבה מועדים'} ${topMonths.length === 2 ? `ב${MONTHS[topMonths[0] - 1]} (${monthCount[topMonths[0]]}) וב${MONTHS[topMonths[1] - 1]} (${monthCount[topMonths[1]]})` : `ב${MONTHS[topMonths[0] - 1]}`}, כך שחלק גדול מהם קרובים יותר ממה שנדמה. בהמשך תמצאו את הפסטיבלים והסדרות שכבר פורסמו, ואת כל המופעים עם כפתור הזמנה.</p>
+<p>הלוח המלא לפי חודשים: ${monthLinks}.</p>
+
+${seriesHtml}
 
 ${grid2027}
 
-<h2>פסטיבלי האביב והפסח 2027</h2>
-<p>עונת האביב פותחת את השנה באנרגיה מיוחדת. חופשת הפסח מביאה איתה שפע של אירועים פתוחים לכל המשפחה, פסטיבלי מוזיקה בחיק הטבע ומופעים באתרי מורשת ברחבי הארץ. זו התקופה שבה אמפיתיאטראות פתוחים ואתרים היסטוריים הופכים לבמות קסומות, עם מזג אוויר נעים שמאפשר לשבת בחוץ בשעות הערב. פסטיבלי האביב נוטים להימכר מהר במיוחד, שכן הם משלבים חופשה, טבע ותרבות במקום אחד.</p>
-<p>מעבר למופעים הגדולים, האביב הוא גם עונת הפסטיבלים הקהילתיים והאזוריים, שמביאים תרבות אל לב הערים והמושבות. אלה אירועים שמשלבים מוזיקה, אוכל, אמנות רחוב ופעילויות לילדים, והם הפכו בשנים האחרונות לחלק בלתי נפרד מלוח האירועים הישראלי. שנת 2027 צפויה להרחיב את המגמה הזו עוד יותר, עם הפקות שאפתניות באתרים חדשים ברחבי הארץ.</p>
-<h3>מה כדאי לתכנן מראש</h3>
-<p>אם אתם מתכננים בילוי משפחתי בפסח, שריינו תאריכים מוקדם ובדקו את <a href="/">לוח האירועים הכללי</a> באופן שוטף. אירועי חג רבים נחשפים חודשים מראש, ומי שמזמין מוקדם נהנה גם ממחירי Early Bird אטרקטיביים.</p>
-
-<h2>עונת הקיץ והפארקים הגדולים</h2>
-<p>הקיץ הישראלי הוא שיא עונת ההופעות תחת כיפת השמיים. מופעי הענק עוברים אל הפארקים והמרחבים הפתוחים, שם אלפי צופים נהנים מהופעות בלתי נשכחות בשמיים הפתוחים. ${linkV('קיסריה', 'אמפי קיסריה')}, על שפת הים, ממשיך להיות אחד מאתרי ההופעות היוקרתיים והמבוקשים בישראל, לצד המרחבים הגדולים של פארק הירקון בתל אביב ובריכת הסולטן בירושלים. חוויית ההופעה תחת השמיים הפתוחים, עם רוח ערב קלה ושקיעה ברקע, היא חוויה שקשה לשחזר באולם סגור. פארק הירקון, עם קיבולת של עשרות אלפי צופים, מתאים במיוחד להופעות הענק הבינלאומיות והישראליות הגדולות ביותר, בעוד בריכת הסולטן למרגלות חומות ירושלים מציעה אווירה היסטורית וייחודית שמתאימה להפקות אינטימיות יותר. כל אתר מביא איתו אופי משלו, ובחירת האירוע הנכון באתר הנכון היא חלק מהחוויה.</p>
-<h3>טיפ לבחירת מקום בהופעות הקיץ</h3>
-<p>בהופעות פתוחות, גוש האמצע מציע לרוב את האיזון הטוב ביותר בין קרבה לבמה לבין איכות סאונד. לפני שרוכשים, שווה לקרוא את <a href="/magazine/${encodeURI('מדריך-אולמות-הופעות-איפה-כדאי-לשבת')}/">מדריך האולמות המלא שלנו</a> שמפרט איפה כדאי לשבת בכל אתר.</p>
-
-<h2>פסטיבלי הז'אנר: ג'אז, רוק, אלקטרוניקה ותיאטרון</h2>
-<p>לצד המופעים ההמוניים, שנת 2027 עשירה גם באירועי בוטיק שנתיים המוקדשים לחובבי ז'אנר. פסטיבל הג'אז באילת ממשיך למשוך אליו את מיטב האמנים מהארץ ומהעולם, לצד פסטיבלי רוק, מופעי אלקטרוניקה ואירועי מחול ותיאטרון מהמובילים בישראל. אירועים אלו מציעים חוויה אינטימית ואיכותית יותר. פסטיבלי הבוטיק בולטים גם בכך שהם מושכים קהל מגובש של חובבי ז'אנר, מה שהופך את האווירה בהם למיוחדת במינה.</p>
-<p>לצד אלה, שנת 2027 מביאה גם את פסטיבלי המחול והתיאטרון המובילים, שמציגים הפקות מקור לצד אורחים בינלאומיים, ומהווים הזדמנות נדירה לראות יצירות עכשוויות ופורצות דרך. מעריצים של אמן מסוים יכולים לעקוב אחר לוח ההופעות המלא דרך <a href="/רשימת-אמנים/">רשימת האמנים</a> באתר, ולקבל מידע על מועדים חדשים שנחשפים לאורך השנה.</p>
-
-<h2>המדריך המנצח להזמנת כרטיסים ל-2027</h2>
+<h2>איך להזמין מוקדם</h2>
 <ul class="mag-picks">
-  <li><strong>הזמינו מוקדם ככל האפשר:</strong> למופעים מבוקשים, ככל שמזמינים מוקדם יותר יש יותר מקומות לבחור מהם.</li>
-    <li><strong>הגדירו תקציב וטווח תאריכים גמיש:</strong> לעיתים אותו מופע מתקיים בכמה ערים ובכמה מועדים במחירים שונים. השוואה קצרה יכולה לחסוך לא מעט.</li>
-  <li><strong>בדקו את מפת האולם:</strong> הכירו את מבנה האתר לפני הרכישה כדי לשריין את השורות הטובות ביותר עבורכם.</li>
+  <li><strong>מזמינים מוקדם:</strong> במופעים מבוקשים, ככל שמזמינים מוקדם יותר נשארים יותר מקומות לבחור מהם.</li>
+  <li><strong>משווים בין ערים ומועדים:</strong> ${multiCity} מהמופעים בלוח של 2027 עולים ביותר מעיר אחת. כדאי לבדוק איזה מועד ואיזה אולם נוחים לכם.</li>
+  <li><strong>בודקים את האולם:</strong> לפני שבוחרים מקום, שווה לקרוא את <a href="/magazine/${encodeURI('מדריך-אולמות-הופעות-איפה-כדאי-לשבת')}/">מדריך האולמות</a>.</li>
 </ul>
 
-<p>שנת 2027 מבטיחה עונת תרבות עשירה במיוחד, וההיערכות מתחילה עכשיו. עקבו אחר <a href="/">לוח האירועים המתעדכן שלנו</a>, בדקו את עמודי האולמות והאמנים, והזמינו את הכרטיסים שלכם מוקדם כדי להבטיח את החוויה המושלמת.</p>`;
+<p>שאלות על ביטולים, כרטיסים דיגיטליים ותשלום? הכול מרוכז ב<a href="/magazine/${encodeURI('שאלות-נפוצות-רכישת-כרטיסים')}/">שאלות הנפוצות על רכישת כרטיסים</a>.</p>`;
   return {
     slug: 'הפסטיבלים-והאירועים-הגדולים-של-שנת-2027',
     schemaType: 'Article',
     title: 'הפסטיבלים והאירועים הגדולים של שנת 2027: לוח תאריכים, כרטיסים וכל מה שצריך לדעת',
-    description: 'מדריך מקיף לפסטיבלים ולאירועים הגדולים של 2027 בישראל, לפי עונות וז\'אנרים, עם טיפים להזמנת כרטיסים מוקדמת וקישורים ללוחות המופעים.',
+    description: 'הפסטיבלים, הסדרות וכל המופעים שכבר פתוחים להזמנה לשנת 2027 בישראל, לפי חודשים, עם כפתור הזמנה לכל מופע. מתעדכן מהלוח הרשמי.',
     date: '2026-08-31',
     author: BRAND.nameHe,
     image,
@@ -3949,6 +4012,10 @@ img{max-width:100%;display:block}
 .hk-days-label{font-weight:700;margin-inline-end:4px}
 .card.hk-out,.hk-section.hk-out{display:none!important}
 .hk-section{margin-top:26px}
+.y-month{scroll-margin-top:80px}
+.y-months a.chip{text-decoration:none;display:inline-block}
+.y-months a.chip.hk-out{display:none}
+@media (max-width:640px){.y-months,.y-secs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:6px;margin-inline:-16px;padding-inline:16px;scrollbar-width:none}.y-months .chip,.y-secs .chip,.y-months .hk-days-label,.y-secs .hk-days-label{flex:0 0 auto;white-space:nowrap}}
 .hk-section .section-title .results-count{font-size:.8em;font-weight:400}
 .hk-faq{margin-top:34px}
 .more-wrap{text-align:center;margin:22px 0 8px}
