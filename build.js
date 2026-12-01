@@ -473,6 +473,7 @@ function siteFooter() {
     <a href="/הופעות-2026">הופעות 2026</a>
     <a href="/הופעות-2027">הופעות 2027</a>
     ${hanukkahSeason() ? `<a href="${HANUKKAH_HUB}">הצגות חנוכה ${HK.year}</a>` : ''}
+    ${todayIso() <= '2027-03-24' ? `<a href="/magazine/${encodeURI('הופעות-פורים-2027')}/">הופעות פורים 2027</a>` : ''}
   </div>
 
   <div class="footer-bottom wrap">
@@ -2889,9 +2890,55 @@ ${grid}`;
   };
 }
 
+// עמוד נחיתה: הופעות פורים 2027 (מזוהים לפי folder="purim" של בראבו)
+// י"ד באדר (באדר ב' בשנה מעוברת) בשנה הלועזית y
+function purimDay(y) {
+  const f = new Intl.DateTimeFormat('en-u-ca-hebrew', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+  for (let d = new Date(Date.UTC(y, 1, 15)); d < Date.UTC(y, 2, 31); d.setUTCDate(d.getUTCDate() + 1)) {
+    const p = Object.fromEntries(f.formatToParts(d).map(x => [x.type, x.value]));
+    if ((p.month === 'Adar' || p.month === 'Adar II') && p.day === '14') return d.toISOString().slice(0, 10);
+  }
+  return null;
+}
+function purim2027Article(shows) {
+  const picks = shows.filter(s => (s.filters || []).some(f => f && f.folder === 'purim'))
+    .sort((a, b) => String(a.dateFrom || '').localeCompare(String(b.dateFrom || '')));
+  if (!picks.length) return null;
+  const purim = purimDay(2027), shushan = ymdAdd(purim, 1);
+  const dayBlock = (ymd, label) => {
+    const rows = [];
+    for (const s of picks) for (const x of (s.Seances || [])) if (x.date === ymd && !seanceSoldOut(x)) rows.push({ s, x });
+    if (!rows.length) return '';
+    rows.sort((a, b) => String(a.x.time).localeCompare(String(b.x.time)));
+    return `<h2>${label}: ${hkDay(ymd)}</h2>
+<ul>
+${rows.map(({ s, x }) => `<li><a href="${esc(s._url)}">${escText(noDash(s.name))}</a>, ${escText(String(x.time || '').slice(0, 5))}, ${escText(String(x.hall || '').replace(/\s+[-–—]\s+/g, ', '))}${x.city ? ', ' + escText(x.city) : ''}</li>`).join('\n')}
+</ul>`;
+  };
+  const days = dayBlock(purim, 'ביום פורים') + dayBlock(shushan, 'בשושן פורים');
+  const allKids = picks.every(s => /ילדים/.test(s.section || ''));
+  const minP = Math.min(...picks.map(x => Number(x.priceMin)).filter(n => n > 0));
+  const grid = `<div class="grid">\n${picks.map(showCard).join('\n').replace(/לפרטים וכרטיסים/g, 'להזמנת כרטיסים')}\n</div>`;
+  const bodyHtml = `<p class="mag-lead">פורים 2027 חל ב${hkDay(purim)}, ושושן פורים למחרת, ב${hkDay(shushan)}. ריכזנו כאן את ${allKids ? 'ההצגות שמסומנות' : 'ההצגות והמופעים שמסומנים'} בלוח ההופעות כמופעי פורים 2027: ${picks.length} הפקות${allKids ? ' לילדים' : ''}, עם מועדים, אולמות ומחירים שמתעדכנים אוטומטית מלוח ההופעות.${isFinite(minP) ? ` מחירי הכרטיסים מתחילים ב-${minP} ש"ח.` : ''}</p>
+<p>הרשימה תתעדכן כשיתווספו הפקות נוספות לפורים. בעמוד של כל הצגה אפשר לראות את כל המועדים שלה, גם מחוץ לימי החג, ולבחור את הנוח לכם.</p>
+${days}
+<h2>כל הופעות פורים 2027</h2>
+<p><strong>טיפ:</strong> אם יש לכם תאריך ושעה מועדפים, כדאי להזמין מוקדם: כך יש יותר מקומות לבחור מהם. לפני ההזמנה בדקו בעמוד ההצגה אם יש מגבלת גיל. עוד הצגות לכל השנה תמצאו ב<a href="/magazine/${encodeURI('הצגות-ילדים-המדריך-המלא')}/">מדריך הצגות הילדים המלא</a>.</p>
+${grid}`;
+  return {
+    slug: 'הופעות-פורים-2027',
+    title: 'הופעות פורים 2027: הצגות הילדים לחג לפי יום ועיר',
+    description: 'כל הופעות והצגות פורים 2027 במקום אחד: מה עולה ביום פורים ובשושן פורים, באילו ערים ואולמות, עם מחירים ומועדים שמתעדכנים מלוח ההופעות והזמנת כרטיסים מאובטחת.',
+    date: ymdStr(israelToday()),
+    author: BRAND.nameHe,
+    image: (picks.find(s => s.image) || {}).image || '',
+    bodyHtml,
+  };
+}
+
 function buildMagazine(shows) {
   const mdArticles = loadMdArticles(shows);
-  const generated = [hanukkah2026Article(shows), sukkot2026Article(shows), weekendArticle(shows), familyWeekendArticle(shows), kidsShowsGuide(shows), ...GUIDES_2027.map(g => guide2027Article(shows, g)), venuesSeatingGuide(), festivals2027Article(shows), mustSee2027Article(shows), faqArticle(shows)].filter(Boolean);
+  const generated = [hanukkah2026Article(shows), sukkot2026Article(shows), purim2027Article(shows), weekendArticle(shows), familyWeekendArticle(shows), kidsShowsGuide(shows), ...GUIDES_2027.map(g => guide2027Article(shows, g)), venuesSeatingGuide(), festivals2027Article(shows), mustSee2027Article(shows), faqArticle(shows)].filter(Boolean);
   // מדריכים שנבנים מהפיד: תאריך עדכון לפי שינוי ברשימת הקישורים שבהם (אותו מנגנון כמו בכתבות md)
   generated.forEach(a => {
     if (a.schemaType !== 'Article' || a.modified) return;
@@ -3894,6 +3941,12 @@ function buildRedirects(shows) {
   // כתובות קצרות לסרטונים (302, עונתי): idir.co.il/חנוכה
   for (const k of ["חנוכה","hanukkah"]) {
     const dest = '/magazine/' + encodeURI('הצגות-חנוכה-2026') + '/?utm_source=video&utm_medium=short_link&utm_campaign=hanukkah2026';
+    lines.push(`/${encodeURI(k)} ${dest} 302`);
+    lines.push(`/${encodeURI(k)}/ ${dest} 302`);
+  }
+  // כתובות קצרות לפורים 2027 (302, עונתי): idir.co.il/purim
+  for (const k of ["purim","פורים"]) {
+    const dest = '/magazine/' + encodeURI('הופעות-פורים-2027') + '/';
     lines.push(`/${encodeURI(k)} ${dest} 302`);
     lines.push(`/${encodeURI(k)}/ ${dest} 302`);
   }
