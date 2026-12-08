@@ -473,6 +473,7 @@ function siteFooter() {
     <a href="/הופעות-2026">הופעות 2026</a>
     <a href="/הופעות-2027">הופעות 2027</a>
     ${hanukkahSeason() ? `<a href="${HANUKKAH_HUB}">הצגות חנוכה ${HK.year}</a>` : ''}
+    ${todayIso() <= '2027-01-01' ? `<a href="/magazine/${encodeURI('סילבסטר-2027-איפה-חוגגים')}/">סילבסטר 2027</a>` : ''}
     ${todayIso() <= '2027-03-24' ? `<a href="/magazine/${encodeURI('הופעות-פורים-2027')}/">הופעות פורים 2027</a>` : ''}
     ${todayIso() <= '2027-04-28' ? `<a href="/magazine/${encodeURI('הופעות-פסח-2027')}/">הופעות פסח 2027</a>` : ''}
   </div>
@@ -3281,6 +3282,7 @@ function buildIndex(shows) {
       <strong>בחירת מועד מהירה:</strong> בוחרים תאריך, עיר או אמן ועוברים ישירות לעמוד ההזמנה המאובטח.<br>
       <strong>כרטיסים דיגיטליים:</strong> הרכישה מתבצעת ישירות מול קופת הכרטוס הרשמית, והכרטיסים נשלחים למייל מיד לאחר התשלום.
     </p>
+    ${todayIso() <= '2027-01-01' ? `<p class="hero-sub"><a href="/magazine/${encodeURI('סילבסטר-2027-איפה-חוגגים')}/"><strong>סילבסטר 2027: איפה חוגגים את השנה החדשה ›</strong></a></p>` : ''}
     <div class="search-box">
       <input id="q" type="search" placeholder="חפש אמן, מופע, אולם או עיר… (למשל: הבימה, תל אביב, שלום חנוך)" autocomplete="off" aria-label="חיפוש מופע">
     </div>
