@@ -403,7 +403,6 @@ function siteHeader(alt = '') {
       <a href="/" class="nav-home">כל המופעים</a>
       <a href="/רשימת-אמנים/">רשימת אמנים</a>
       <a href="/magazine/">מגזין</a>
-      <a href="/about">אודות</a>
       <a href="${esc(alt || BRAND.altSite + '/')}" class="lang-switch" hreflang="ru" lang="ru" title="На русском">Русский</a>
     </nav>
   </div>
