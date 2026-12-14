@@ -403,6 +403,7 @@ function siteHeader(alt = '') {
       <a href="/" class="nav-home">כל המופעים</a>
       <a href="/רשימת-אמנים/">רשימת אמנים</a>
       <a href="/magazine/">מגזין</a>
+      <a href="/about">אודות</a>
       <a href="${esc(alt || BRAND.altSite + '/')}" class="lang-switch" hreflang="ru" lang="ru" title="На русском">Русский</a>
     </nav>
   </div>
@@ -3240,6 +3241,14 @@ function buildNews(shows) {
 
 /* ------------------------------ דף הבית -------------------------------- */
 function buildIndex(shows) {
+  // שאלות ותשובות בעמוד הבית (FAQPage), לפי הנהלים הרשמיים של מערכת ההזמנות
+  const homeFaq = hkFaqBlock([
+    { q: 'איפה קונים כרטיסים למופעים, הצגות וקונצרטים בישראל?', a: 'באיידיר כרטיסים מרוכזים מופעים, הצגות, קונצרטים והופעות סטנדאפ מכל הארץ, עם מועדים, אולמות ומחירים מעודכנים. בוחרים מופע, לוחצים על "רכישת כרטיסים" ומשלימים את ההזמנה בקופת הכרטוס הרשמית, בעמוד תשלום מאובטח.' },
+    { q: 'איך מוצאים הופעות לפי עיר, תאריך או אולם?', a: 'בעמוד הבית אפשר לחפש לפי שם אמן או מופע, ולסנן לפי סוג המופע, העיר, האולם והתאריך, כולל הופעות של השבוע והחודש הקרוב.' },
+    { q: 'איך מקבלים את הכרטיסים אחרי ההזמנה?', a: 'הכרטיסים דיגיטליים עם ברקוד. מיד אחרי התשלום נשלח אישור למייל, ויום לפני המופע או ביום המופע נשלחת הודעת SMS עם הכרטיסים. אפשר לפתוח אותם גם באזור "ההזמנות שלי", ואין צורך באיסוף מקופה.' },
+    { q: 'אפשר לבטל הזמנה?', a: 'אפשר לבטל עד 8 ימים קלנדריים לפני מועד האירוע. דמי הביטול הם 5% מסכום ההזמנה, ולא יותר מ 100 ₪. אם המפיק מבטל או משנה את המופע, מלוא הסכום מוחזר.' },
+    { q: 'האם התשלום מאובטח ואפשר לשלם בתשלומים?', a: 'התשלום בכרטיס אשראי, בעמוד מאובטח ומוצפן שלא שומר את פרטי הכרטיס, ואפשר לפרוס את הסכום לתשלומים ללא ריבית.' },
+  ], 'שאלות נפוצות על רכישת כרטיסים');
   const sections = [...new Set(shows.map(s => s.section).filter(Boolean))];
   const cities = [...new Set(shows.flatMap(s => (s.Seances || []).map(z => z.city)).filter(Boolean))];
 
@@ -3346,6 +3355,7 @@ function buildIndex(shows) {
   <div id="load-more-wrap" class="load-more-wrap">
     <button id="load-more" class="btn btn-primary load-more-btn" type="button">טען מופעים נוספים</button>
   </div>
+  ${homeFaq.html}
 </main>
 
 <script src="${assetUrl('app.js')}" defer></script>`;
@@ -3375,7 +3385,9 @@ function buildIndex(shows) {
         name: BRAND.nameHe,
         url: BRAND.domain + '/',
         logo: BRAND.domain + '/assets/logo.svg',
-        sameAs: ['https://t.me/idir_israel'],
+        email: 'contact@idir.co.il',
+        contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: 'contact@idir.co.il', url: BRAND.domain + '/contact', availableLanguage: ['he', 'ru'] },
+        sameAs: ['https://www.facebook.com/411583902229120', 'https://t.me/idir_israel'],
       },
     ],
   };
@@ -3384,7 +3396,7 @@ function buildIndex(shows) {
     title: `${BRAND.nameHe} | כרטיסים למופעים, הצגות וקונצרטים`,
     description: 'איידיר כרטיסים מרכזת עבורכם את המופעים, ההצגות והקונצרטים המובילים בישראל. חיפוש מהיר, מועדים מעודכנים ורכישת כרטיסים מאובטחת.',
     canonical: BRAND.domain + '/',
-    head: `<script type="application/ld+json">${JSON.stringify(siteSchema)}</script>`,
+    head: `<script type="application/ld+json">${JSON.stringify(siteSchema)}</script>${homeFaq.schema}`,
     body,
     alt: BRAND.altSite + '/',
   });
