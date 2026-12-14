@@ -2174,16 +2174,23 @@ function relatedBlock(meta, shows) {
     .sort((a, b) => a.next[0].date.localeCompare(b.next[0].date))
     // ברשימת הזמנה מוקדמת: מופע אחד לכל תאריך ועד 2 לכל קטגוריה, כדי שהרשימה תהיה מגוונת
     .filter(function (x) { if (!r.min) return true; const d = x.next[0].date, c = x.s.section; if (this.d.has(d) || (this.c[c] || 0) >= 2) return false; this.c[c] = (this.c[c] || 0) + 1; this.d.add(d); return true; }, { d: new Set(), c: {} })
-    .slice(0, 10);
+    .slice(0, 6);
   const more = meta.more ? `<p><a href="${esc(meta.more)}">לכל המופעים בנושא בלוח ההופעות ›</a></p>` : '';
   if (!hits.length) return `<h2>${h2}</h2><p>כרגע אין בלוח מופעים קרובים בנושא הזה. הלוח מתעדכן כל יום.</p>${more}`;
+  // כרטיסים עם תמונה (בלי מקפים בשמות מהפיד)
+  const dd = x => String(x || '').replace(/(\d)\s*[—–]\s*(\d)/g, '$1/$2').replace(/\s+[—–-]\s+|\s*[—–]\s*/g, ', ');
   const items = hits.map(({ s, next }) => {
     const z = next[0];
-    const extra = next.length > 1 ? ` · ועוד ${next.length - 1} מועדים` : '';
-    const dd = x => String(x || '').replace(/(\d)\s*[—–]\s*(\d)/g, '$1/$2').replace(/\s+[—–-]\s+|\s*[—–]\s*/g, ', ');
-    return `<li><a href="${esc(s._url)}"><strong>${escText(dd(s.name))}</strong></a> · ${formatDate(z.date)}${z.city ? ', ' + escText(z.city) : ''}${z.hall ? ' · ' + escText(dd(z.hall)) : ''}${extra}</li>`;
+    const extra = next.length > 1 ? `<span>${next.length === 2 ? 'ועוד מועד אחד' : `ועוד ${next.length - 1} מועדים`}</span>` : '';
+    const name = dd(s.name);
+    return `<article class="card">
+<a class="card-media" href="${esc(s._url)}" aria-label="${esc(name)}"><img loading="lazy" src="${esc(s.image)}" alt="${esc(name)}"><span class="card-badge">${escText(s.section)}</span></a>
+<div class="card-body"><h3 class="card-title"><a href="${esc(s._url)}">${escText(name)}</a></h3>
+<p class="card-meta"><span class="ico-cal">${formatDate(z.date)}</span>${z.city ? `<span class="ico-pin">${escText(z.city)}</span>` : ''}${extra}</p>
+<div class="card-foot"><span class="card-price">${priceLabel(s.priceMin, s.priceMax)}</span><a class="btn btn-primary" href="${esc(s._url)}">לפרטים וכרטיסים</a></div></div>
+</article>`;
   }).join('\n');
-  return `<h2>${h2}</h2><p>${r.min ? `מופעים שמתקיימים בעוד ${r.min} ימים ומעלה, לפי התאריך הקרוב. הרשימה מתעדכנת כל יום.` : 'המופעים הקרובים בנושא, לפי התאריך הקרוב. הרשימה מתעדכנת כל יום.'}</p><ul>${items}</ul>${more}`;
+  return `<h2>${h2}</h2><p>${r.min ? `מופעים שמתקיימים בעוד ${r.min} ימים ומעלה, לפי התאריך הקרוב. הרשימה מתעדכנת כל יום.` : 'המופעים הקרובים בנושא, לפי התאריך הקרוב. הרשימה מתעדכנת כל יום.'}</p><div class="grid mag-cards">${items}</div>${more}`;
 }
 
 // תאריך עדכון אמיתי למדריכי המגזין: נשמר hash של רשימת "בקרוב בלוח" לכל כתבה.
@@ -4404,6 +4411,11 @@ span.btn-soldout{cursor:default}
 .show-guide a,.genre-guides a,.mag-more a{color:var(--plum);font-weight:700}
 .genre-guides{margin:0 0 16px;line-height:1.9}
 .mag-more{padding-inline-start:20px;line-height:2}
+.mag-body .mag-cards{grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin:0 0 18px;line-height:1.5}
+.mag-body .mag-cards a{text-decoration:none;color:inherit}
+.mag-body .mag-cards .btn-primary{color:#fff;font-size:14px;padding:8px 14px}
+.mag-body .mag-cards .card-title{font-size:17px;margin:0}
+.mag-body .mag-cards p{margin:0}
 .mag-back{margin-top:30px;padding-top:20px;border-top:1px solid var(--line)}
 .mag-back a{color:var(--plum);font-weight:700}
 @media(max-width:860px){
