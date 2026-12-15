@@ -16,7 +16,9 @@ const BRAND = {
   nameEn: 'IDIR Tickets',
   domain: 'https://idir.co.il',        // דומיין ראשי
   affiliateBase: 'https://idir.kartisim.co.il', // בסיס רכישה (שותף)
-  tagline: 'כל המופעים במקום אחד',
+  tagline: 'מה רואים הערב?',
+  role: 'איידיר עוזר לכם לבחור מה לראות. את הכרטיסים קונים ישירות בקופת הכרטוס הרשמית, והם נשלחים למייל.',
+  identity: 'מדריך התרבות והבילוי של ישראל: הופעות, הצגות, מוזיקה ומחול לפי תאריך, עיר ואולם, לצד מגזין תרבות.', // משפט הזהות: אותו נוסח בדף הבית, באודות, בפוטר, בסכמה וב-llms.txt
   altSite: 'https://topafisha.co.il',  // האתר ברוסית (מתג שפה + hreflang)
   outDir: path.join(__dirname, 'dist'),
   dataFile: path.join(__dirname, 'shows.json'),
@@ -401,8 +403,8 @@ function siteHeader(alt = '') {
     </a>
     <nav class="top-nav">
       <a href="/" class="nav-home">כל המופעים</a>
-      <a href="/רשימת-אמנים/">רשימת אמנים</a>
       <a href="/magazine/">מגזין</a>
+      <a href="/רשימת-אמנים/">רשימת אמנים</a>
       <a href="${esc(alt || BRAND.altSite + '/')}" class="lang-switch" hreflang="ru" lang="ru" title="На русском">Русский</a>
     </nav>
   </div>
@@ -417,8 +419,8 @@ function siteFooter() {
     <div class="footer-col footer-about">
       <div class="foot-brand">${escText(BRAND.nameHe)} · ${escText(BRAND.nameEn)}</div>
       <p class="foot-desc">
-        <strong>iDir · אינדקס המופעים בישראל</strong><br>
-        iDir הוא אינדקס של מופעי מוזיקה, הצגות תיאטרון, סטנדאפ, פסטיבלים והצגות ילדים בכל הארץ. הרשימות מתעדכנות באופן שוטף מלוחות ההופעות הרשמיים, וכל כפתור הזמנה מפנה ישירות לעמוד הרכישה המאובטח.<br><br>
+        <strong>iDir · מדריך התרבות והבילוי</strong><br>
+        ${escText(BRAND.identity)} ${escText(BRAND.role)} הרשימות מתעדכנות באופן שוטף מלוחות ההופעות הרשמיים, וכל כפתור הזמנה מפנה ישירות לעמוד הרכישה המאובטח.<br><br>
         <strong>iDir · מצאו הופעות לפי תאריך:</strong> חיפוש הופעות להיום, למחר, לסוף השבוע, לחודש זה או לכל שנת 2026 ו-2027, לפי ז'אנר, עיר או שם האולם.<br><br>
         <strong>איך זה עובד:</strong> בוחרים מופע ומועד, משלימים את התשלום במערכת הכרטוס המאובטחת, והכרטיסים הדיגיטליים נשלחים למייל.
       </p>
@@ -587,7 +589,7 @@ function buildStaticPages(shows = []) {
     'אודות | איידיר כרטיסים',
     'איידיר כרטיסים, מדריך המופעים ואירועי התרבות של ישראל: מי אנחנו, מה תמצאו באתר, איך מתבצעת הרכישה דרך בראבו, וגילוי נאות.',
     'אודות איידיר כרטיסים (idir)',
-    `<p class="static-lead">ברוכים הבאים ל<strong>איידיר כרטיסים</strong>, מדריך המופעים ואירועי התרבות של ישראל.</p>
+    `<p class="static-lead">ברוכים הבאים ל<strong>איידיר כרטיסים</strong>. ${escText(BRAND.identity)}</p>
 <p>הצוות שלנו פועל בעולם אירועי התרבות והכרטיסים למעלה מעשור (משנת 2012), ומלווה מקרוב את עולם הבמה בישראל ובחו"ל. את הניסיון וההיכרות המעמיקה עם השוק ריכזנו בפלטפורמה אחת פשוטה, ברורה ומקיפה, שנועדה לעשות סדר בלוח ההופעות ולעזור לכם לבחור את הבילוי הבא שלכם.</p>
 
 <h2>מה אנחנו עושים ולמה הוקם האתר?</h2>
@@ -600,7 +602,7 @@ function buildStaticPages(shows = []) {
 </ul>
 
 <h2>איך מתבצעת הרכישה?</h2>
-<p>איידיר כרטיסים פועל כפורטל מידע והמלצות עצמאי. כדי שהרכישה תהיה מאובטחת והכרטיסים שלכם יהיו תקפים, הרכישה מתבצעת ישירות מול קופת הכרטיסים הרשמית:</p>
+<p>איידיר הוא מדריך עצמאי לגילוי אירועים ולתוכן תרבותי, ובראבו היא מערכת הכרטוס שמוכרת את הכרטיסים. כדי שהרכישה תהיה מאובטחת והכרטיסים שלכם יהיו תקפים, הרכישה מתבצעת ישירות מול קופת הכרטיסים הרשמית:</p>
 <ul>
 <li>בלחיצה על כפתור הרכישה באתר, אתם מועברים לעמוד ההזמנה המאובטח של <strong>בראבו (Bravo)</strong>, מערכת הכרטיסים הישראלית, שאיתה התחלנו לעבוד כבר ב-2013.</li>
 <li>בחירת המקומות המדויקים באולם, התשלום והנפקת הכרטיסים מתבצעים ישירות במערכת המאובטחת.</li>
@@ -676,7 +678,7 @@ function buildStaticPages(shows = []) {
     'דרכי יצירת קשר עם צוות איידיר כרטיסים לפניות, הצעות ובירורים.',
     'יצירת קשר',
     `<h2>אודות איידיר כרטיסים</h2>
-<p>איידיר כרטיסים הוא פורטל תרבות ואירועים המרכז במקום אחד את המופעים, ההצגות והקונצרטים המובילים בישראל. מטרתנו להקל על הגולשים למצוא את האירוע המתאים, לצפות במועדים ובמחירים מעודכנים, ולעבור בקלות לרכישת כרטיסים באתר מכירות מאובטח.</p>
+<p>${escText(BRAND.identity)} מטרתנו להקל על הגולשים למצוא את האירוע המתאים, לצפות במועדים ובמחירים מעודכנים, ולעבור בקלות לרכישת כרטיסים באתר מכירות מאובטח.</p>
 <p>הפורטל מתעדכן באופן שוטף עם מופעים חדשים ומועדים נוספים. <a href="/about">עוד עלינו ועל הדרך שבה אנחנו עובדים</a>.</p>
 
 <h2>יצירת קשר</h2>
@@ -3018,7 +3020,7 @@ function buildMagazine(shows) {
 
   articles.forEach(magArticlePage);
 
-  const cardsHtml = articles.map(a => `
+  const magCard = a => `
     <article class="mag-card">
       <a class="mag-card-media" href="${esc(a.url)}">${a.image ? `<img loading="lazy" src="${esc(a.image)}" alt="${esc(a.title)}">` : ''}</a>
       <div class="mag-card-body">
@@ -3027,13 +3029,21 @@ function buildMagazine(shows) {
         <p class="mag-card-desc">${escText(a.description)}</p>
         <a class="mag-card-link" href="${esc(a.url)}">קראו עוד ›</a>
       </div>
-    </article>`).join('\n');
+    </article>`;
+  // חלוקת עמוד המגזין: מדריכים, ילדים ומשפחה, ומה קורה בקרוב (כתבות עם תאריך או לוח)
+  const magGroupOf = a => /ילד|פעוט|אורנה-פורת|קרקס/.test(a.slug) ? 'kids' : /202\d|סוף-השבוע/.test(a.slug) ? 'soon' : 'guides';
+  const magGroups = [['guides', 'כתבות ומדריכים'], ['kids', 'ילדים ומשפחה'], ['soon', 'מה קורה בקרוב']]
+    .map(([id, name]) => ({ id, name, list: articles.filter(a => magGroupOf(a) === id) })).filter(g => g.list.length);
+  articles.forEach(a => { a.evergreen = magGroupOf(a) !== 'soon' && a.schemaType === 'Article' && !/שאלות-נפוצות/.test(a.slug); });
   const idxBody = `
 <article class="hub mag-index">
   <div class="wrap">
     <nav class="breadcrumb"><a href="/">בית</a> <span>›</span> <span class="current">מגזין</span></nav>
     <h1 class="hub-title">מגזין תרבות ובילויים</h1>
     <p class="hub-intro">מדריכי בילוי, המלצות לסוף השבוע וכתבות תרבות של איידיר כרטיסים. כל מה שכדאי לדעת על עולם ההופעות, ההצגות והתרבות בישראל.</p>
+    <nav class="mag-jump">${magGroups.map(g => `<a href="#${g.id}">${g.name}</a>`).join('')}<a href="/magazine/news/">חדשות ועדכונים</a></nav>
+    ${magGroups.map(g => `<h2 class="mag-section-title" id="${g.id}">${g.name}</h2>
+    <div class="mag-grid">${g.list.map(magCard).join('\n')}</div>`).join('\n')}
     ${LANDING_PAGES.length ? `<h2 class="mag-section-title">חיפושים מובילים</h2>
     <div class="mag-grid">${LANDING_PAGES.map(p => `
       <article class="mag-card">
@@ -3045,9 +3055,6 @@ function buildMagazine(shows) {
           <a class="mag-card-link" href="${esc(p.url)}">קראו עוד ›</a>
         </div>
       </article>`).join('\n')}</div>` : ''}
-    <nav class="mag-subnav"><a class="mag-subnav-link" href="/magazine/news/">📰 חדשות ועדכונים שוטפים ›</a></nav>
-    <h2 class="mag-section-title">כתבות ומדריכים</h2>
-    <div class="mag-grid">${cardsHtml}</div>
   </div>
 </article>`;
   const idxHtml = page({
@@ -3246,6 +3253,22 @@ function buildNews(shows) {
 }
 
 /* ------------------------------ דף הבית -------------------------------- */
+// אזור "מהמגזין" בדף הבית: שלושה מדריכים שמתחלפים מדי יום. המגזין נבנה אחרי דף הבית, לכן ממלאים את המקום השמור אחריו
+const HOME_MAG_SLOT = '<!--home-mag-->';
+function fillHomeMagazine() {
+  const f = path.join(BRAND.outDir, 'index.html');
+  const pool = MAGAZINE_ARTICLES.filter(a => a.evergreen && a.image).sort((a, b) => a.slug.localeCompare(b.slug));
+  const day = Math.floor(Date.parse(ymdStr(israelToday())) / 864e5);
+  const picks = pool.length <= 3 ? pool : [0, 1, 2].map(i => pool[(day * 3 + i) % pool.length]);
+  const block = picks.length ? `<section class="home-mag" id="home-mag">
+      <div class="home-mag-head"><h2 class="section-title">מהמגזין</h2><a href="/magazine/">לכל הכתבות ›</a></div>
+      <div class="home-mag-row">${picks.map(a => `
+        <a class="home-mag-card" href="${esc(a.url)}"><img loading="lazy" src="${esc(a.image)}" alt=""><strong>${escText(a.title)}</strong><span>${escText(a.description)}</span></a>`).join('')}
+      </div>
+    </section>` : '';
+  fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(HOME_MAG_SLOT, () => block), 'utf8');
+}
+
 function buildIndex(shows) {
   // שאלות ותשובות בעמוד הבית (FAQPage), לפי הנהלים הרשמיים של מערכת ההזמנות
   const homeFaq = hkFaqBlock([
@@ -3258,7 +3281,8 @@ function buildIndex(shows) {
   const sections = [...new Set(shows.map(s => s.section).filter(Boolean))];
   const cities = [...new Set(shows.flatMap(s => (s.Seances || []).map(z => z.city)).filter(Boolean))];
 
-  const cards = shows.map(showCard).join('\n');
+  const cardList = shows.map(showCard);
+  const cards = [...cardList.slice(0, 3), HOME_MAG_SLOT, ...cardList.slice(3)].join('\n');
 
   const sectionChips = sections.map(s =>
     `<button class="chip" data-filter="section" data-value="${esc(s)}">${escText(s)}</button>`).join('');
@@ -3289,14 +3313,13 @@ function buildIndex(shows) {
   const body = `
 <section class="hero">
   <div class="wrap hero-inner">
-    <p class="hero-eyebrow">iDir · לוח המופעים, ההצגות והקונצרטים בישראל</p>
-    <h1 class="hero-title">הבמה מחכה לך: כל ההופעות, ההצגות והקונצרטים המובילים בישראל במקום אחד</h1>
+    <p class="hero-eyebrow">iDir · מדריך התרבות והבילוי</p>
+    <h1 class="hero-title">${escText(BRAND.tagline)} <small>הופעות, הצגות וקונצרטים בישראל לפי תאריך ועיר</small></h1>
     <p class="hero-sub">
-      iDir מרכז את לוח ההופעות, ההצגות והקונצרטים בישראל במקום אחד, עם סינון מהיר לפי תאריך, עיר, אולם וז'אנר.<br><br>
-      <strong>מצאו הופעות לפי תאריך:</strong> סינון מופעים להיום, למחר, לסוף השבוע, לחודש הקרוב או לכל שנת 2026 ו-2027, לפי ז'אנר, עיר או שם האולם.<br>
-      <strong>בחירת מועד מהירה:</strong> בוחרים תאריך, עיר או אמן ועוברים ישירות לעמוד ההזמנה המאובטח.<br>
-      <strong>כרטיסים דיגיטליים:</strong> הרכישה מתבצעת ישירות מול קופת הכרטוס הרשמית, והכרטיסים נשלחים למייל מיד לאחר התשלום.
+      ${escText(BRAND.identity)}<br><br>
+      ${escText(BRAND.role)}
     </p>
+    <p class="hero-sub"><a href="/magazine/"><strong>למגזין התרבות: כתבות ומדריכים ›</strong></a></p>
     ${todayIso() <= '2027-01-01' ? `<p class="hero-sub"><a href="/magazine/${encodeURI('סילבסטר-2027-איפה-חוגגים')}/"><strong>סילבסטר 2027: איפה חוגגים את השנה החדשה ›</strong></a></p>` : ''}
     <div class="search-box">
       <input id="q" type="search" placeholder="חפש אמן, מופע, אולם או עיר… (למשל: הבימה, תל אביב, שלום חנוך)" autocomplete="off" aria-label="חיפוש מופע">
@@ -3374,7 +3397,7 @@ function buildIndex(shows) {
         '@id': BRAND.domain + '/#website',
         url: BRAND.domain + '/',
         name: BRAND.nameHe,
-        description: 'פורטל המופעים, ההצגות והקונצרטים המובילים בישראל',
+        description: BRAND.identity,
         inLanguage: 'he',
         potentialAction: {
           '@type': 'SearchAction',
@@ -3390,6 +3413,7 @@ function buildIndex(shows) {
         '@id': BRAND.domain + '/#organization',
         name: BRAND.nameHe,
         url: BRAND.domain + '/',
+        description: BRAND.identity,
         logo: BRAND.domain + '/assets/logo.svg',
         email: 'contact@idir.co.il',
         contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: 'contact@idir.co.il', url: BRAND.domain + '/contact', availableLanguage: ['he', 'ru'] },
@@ -3399,8 +3423,8 @@ function buildIndex(shows) {
   };
 
   const html = page({
-    title: `${BRAND.nameHe} | כרטיסים למופעים, הצגות וקונצרטים`,
-    description: 'איידיר כרטיסים מרכזת עבורכם את המופעים, ההצגות והקונצרטים המובילים בישראל. חיפוש מהיר, מועדים מעודכנים ורכישת כרטיסים מאובטחת.',
+    title: `${BRAND.nameHe} | הופעות, הצגות ותרבות בישראל`,
+    description: 'מדריך התרבות והבילוי של ישראל: הופעות, הצגות, מוזיקה ומחול. מצאו את המופע הבא שלכם לפי תאריך, עיר ואולם, וקראו מדריכי תרבות במגזין.',
     canonical: BRAND.domain + '/',
     head: `<script type="application/ld+json">${JSON.stringify(siteSchema)}</script>${homeFaq.schema}`,
     body,
@@ -3408,8 +3432,8 @@ function buildIndex(shows) {
   });
 
   fs.writeFileSync(path.join(BRAND.outDir, 'index.html'), html, 'utf8');
-  build404(body);
-  buildThankYou(body);
+  build404(body.replace(HOME_MAG_SLOT, ''));
+  buildThankYou(body.replace(HOME_MAG_SLOT, ''));
 }
 
 // עמוד תודה אחרי רכישה (/ok): בראבו מחזיר לכתובת הזו אחרי תשלום. בלעדיו הגולש קיבל 404
@@ -3933,7 +3957,7 @@ function buildLlmsTxt(shows) {
   const ddmm = d => { const [y, m, dd] = String(d).split('-'); return `${+dd}.${+m}.${y}`; };
   const txt = `# ${BRAND.nameHe} (idir.co.il)
 
-> לוח הופעות, הצגות ואירועי תרבות בכל הארץ: מוזיקה, תיאטרון, הצגות ילדים, מחול, קלאסי, סטנדאפ ותערוכות (${shows.length} מופעים בלוח). המועדים, האולמות והמחירים מתעדכנים מהקופה הרשמית פעמיים ביום. הזמנת הכרטיסים נעשית בקופה הרשמית, דרך הקישור בעמוד של כל מופע. גרסה ברוסית: ${BRAND.altSite}
+> ${BRAND.identity} בלוח: מוזיקה, תיאטרון, הצגות ילדים, מחול, קלאסי, סטנדאפ ותערוכות (${shows.length} מופעים בלוח). המועדים, האולמות והמחירים מתעדכנים מהקופה הרשמית פעמיים ביום. הזמנת הכרטיסים נעשית בקופה הרשמית, דרך הקישור בעמוד של כל מופע. גרסה ברוסית: ${BRAND.altSite}
 
 ## עמודים מרכזיים
 - [דף הבית](${BRAND.domain}/): כל הלוח עם סינון לפי תאריך, עיר וסוג מופע
@@ -4157,6 +4181,22 @@ img{max-width:100%;display:block}
 }
 .results-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:18px;gap:12px;flex-wrap:wrap}
 .section-title{font-size:24px;margin:0;font-weight:800}
+.hero-title small{display:block;font-size:.5em;font-weight:700;line-height:1.35;margin-top:12px;color:var(--plum)}
+#grid{grid-auto-flow:dense}
+.home-mag{grid-column:1/-1;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px}
+.home-mag[hidden]{display:none}
+.home-mag-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:14px}
+.home-mag-head a{color:var(--plum);font-weight:700;font-size:15px;white-space:nowrap}
+.home-mag-row{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.home-mag-card{display:flex;flex-direction:column;gap:6px;color:inherit;text-decoration:none;min-width:0}
+.home-mag-card img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:#efe9e2}
+.home-mag-card strong{font-size:17px;line-height:1.35}
+.home-mag-card:hover strong{color:var(--plum)}
+.home-mag-card span{color:var(--muted);font-size:14px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+@media(max-width:720px){.home-mag{padding:16px}.home-mag-row{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:78%;overflow-x:auto;scroll-snap-type:x mandatory;gap:14px;padding-bottom:6px}.home-mag-card{scroll-snap-align:start}}
+.mag-jump{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 22px}
+.mag-jump a{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 16px;font-weight:700;font-size:15px;color:var(--plum);text-decoration:none}
+.mag-index .mag-section-title{scroll-margin-top:84px}
 .results-count{color:var(--muted);font-weight:600}
 
 /* grid + cards */
@@ -4616,6 +4656,8 @@ const APP_JS = `(function(){
     });
     if(countEl) countEl.textContent=matched+' מופעים';
     if(emptyEl) emptyEl.hidden=matched>0;
+    var hm=document.getElementById('home-mag');
+    if(hm) hm.hidden=!!(t||state.section||state.city||state.venue||(state.date&&state.date!=='all'));
     if(loadMoreWrap){
       var more=matched-rendered;
       loadMoreWrap.hidden=!(more>0);
@@ -4891,6 +4933,7 @@ function run() {
   const venuePageCount = buildVenuePages();
   const landingCount = buildLandingPages(shows);
   const magazineCount = buildMagazine(shows);
+  fillHomeMagazine();
   const newsCount = buildNews(shows);
   buildSitemap([...shows, ...endedShows]); // עמודי "הסתיים" נשארים במפת האתר
   buildAdsTxt();
