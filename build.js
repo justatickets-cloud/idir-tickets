@@ -17,8 +17,7 @@ const BRAND = {
   domain: 'https://idir.co.il',        // דומיין ראשי
   affiliateBase: 'https://idir.kartisim.co.il', // בסיס רכישה (שותף)
   tagline: 'מה רואים הערב?',
-  role: 'איידיר עוזר לכם לבחור מה לראות. את הכרטיסים קונים ישירות בקופת הכרטוס הרשמית, והם נשלחים למייל.',
-  identity: 'מדריך התרבות והבילוי של ישראל: הופעות, הצגות, מוזיקה ומחול לפי תאריך, עיר ואולם, לצד מגזין תרבות.', // משפט הזהות: אותו נוסח בדף הבית, באודות, בפוטר, בסכמה וב-llms.txt
+  identity: 'מדריך התרבות והבילוי של ישראל: הופעות, הצגות, מוזיקה, מחול וסטנד אפ לפי תאריך, עיר ואולם, לצד מגזין תרבות.', // משפט הזהות: אותו נוסח בדף הבית, באודות, בפוטר, בסכמה וב-llms.txt
   altSite: 'https://topafisha.co.il',  // האתר ברוסית (מתג שפה + hreflang)
   outDir: path.join(__dirname, 'dist'),
   dataFile: path.join(__dirname, 'shows.json'),
@@ -420,7 +419,7 @@ function siteFooter() {
       <div class="foot-brand">${escText(BRAND.nameHe)} · ${escText(BRAND.nameEn)}</div>
       <p class="foot-desc">
         <strong>iDir · מדריך התרבות והבילוי</strong><br>
-        ${escText(BRAND.identity)} ${escText(BRAND.role)} הרשימות מתעדכנות באופן שוטף מלוחות ההופעות הרשמיים, וכל כפתור הזמנה מפנה ישירות לעמוד הרכישה המאובטח.<br><br>
+        ${escText(BRAND.identity)} הרשימות מתעדכנות באופן שוטף מלוחות ההופעות הרשמיים, וכל כפתור הזמנה מפנה ישירות לעמוד הרכישה המאובטח.<br><br>
         <strong>iDir · מצאו הופעות לפי תאריך:</strong> חיפוש הופעות להיום, למחר, לסוף השבוע, לחודש זה או לכל שנת 2026 ו-2027, לפי ז'אנר, עיר או שם האולם.<br><br>
         <strong>איך זה עובד:</strong> בוחרים מופע ומועד, משלימים את התשלום במערכת הכרטוס המאובטחת, והכרטיסים הדיגיטליים נשלחים למייל.
       </p>
@@ -3314,15 +3313,20 @@ function buildIndex(shows) {
 <section class="hero">
   <div class="wrap hero-inner">
     <p class="hero-eyebrow">iDir · מדריך התרבות והבילוי</p>
-    <h1 class="hero-title">${escText(BRAND.tagline)} <small>הופעות, הצגות וקונצרטים בישראל לפי תאריך ועיר</small></h1>
+    <h1 class="hero-title">${escText(BRAND.tagline)} <small>הופעות, הצגות וקונצרטים בישראל לפי תאריך, עיר ואולם</small></h1>
     <p class="hero-sub">
-      ${escText(BRAND.identity)}<br><br>
-      ${escText(BRAND.role)}
+      ${escText(BRAND.identity)}
     </p>
     <p class="hero-sub"><a href="/magazine/"><strong>למגזין התרבות: כתבות ומדריכים ›</strong></a></p>
     ${todayIso() <= '2027-01-01' ? `<p class="hero-sub"><a href="/magazine/${encodeURI('סילבסטר-2027-איפה-חוגגים')}/"><strong>סילבסטר 2027: איפה חוגגים את השנה החדשה ›</strong></a></p>` : ''}
     <div class="search-box">
       <input id="q" type="search" placeholder="חפש אמן, מופע, אולם או עיר… (למשל: הבימה, תל אביב, שלום חנוך)" autocomplete="off" aria-label="חיפוש מופע">
+    </div>
+    <div class="date-quick" role="group" aria-label="סינון מהיר לפי תאריך">
+      <button type="button" class="chip" data-filter="date" data-value="today" aria-pressed="false">היום</button>
+      <button type="button" class="chip" data-filter="date" data-value="tomorrow" aria-pressed="false">מחר</button>
+      <button type="button" class="chip" data-filter="date" data-value="weekend" aria-pressed="false" title="חמישי עד שבת">סוף השבוע</button>
+      <button type="button" class="chip" data-filter="date" data-value="this-month" aria-pressed="false">החודש הקרוב</button>
     </div>
   </div>
 </section>
@@ -3353,6 +3357,7 @@ function buildIndex(shows) {
       <div class="chips" id="date-chips">
         <button class="chip is-active" data-filter="date" data-value="all">הכל</button>
         <button class="chip" data-filter="date" data-value="today">היום</button>
+        <button class="chip" data-filter="date" data-value="tomorrow">מחר</button>
         <button class="chip" data-filter="date" data-value="weekend">סוף השבוע הקרוב (חמישי עד שבת)</button>
         <button class="chip" data-filter="date" data-value="next-7">7 הימים הקרובים</button>
         <button class="chip" data-filter="date" data-value="this-month">החודש הקרוב</button>
@@ -4132,6 +4137,9 @@ img{max-width:100%;display:block}
 .search-box{max-width:560px;margin-inline:auto}
 .search-box input{width:100%;padding:16px 20px;border-radius:16px;border:1px solid var(--line);
   background:var(--card);font-family:inherit;font-size:17px;box-shadow:var(--shadow-sm);outline:none}
+.date-quick{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px}
+.date-quick .chip{padding:9px 16px}
+@media(max-width:480px){.date-quick{gap:6px}.date-quick .chip{padding:9px 12px;font-size:13.5px}}
 .search-box input:focus{border-color:var(--plum);box-shadow:0 0 0 4px rgba(109,31,75,.12)}
 
 /* filters */
@@ -4179,7 +4187,7 @@ img{max-width:100%;display:block}
   .filters-done{display:block;width:100%}
   .results-head{scroll-margin-top:76px}
 }
-.results-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:18px;gap:12px;flex-wrap:wrap}
+.results-head{scroll-margin-top:84px;display:flex;align-items:baseline;justify-content:space-between;margin-bottom:18px;gap:12px;flex-wrap:wrap}
 .section-title{font-size:24px;margin:0;font-weight:800}
 .hero-title small{display:block;font-size:.5em;font-weight:700;line-height:1.35;margin-top:12px;color:var(--plum)}
 #grid{grid-auto-flow:dense}
@@ -4618,6 +4626,7 @@ const APP_JS = `(function(){
     var now=new Date(); now.setHours(0,0,0,0);
     var today=ymd(now);
     if(mode==='today') return dates.indexOf(today)>-1;
+    if(mode==='tomorrow') return dates.indexOf(ymd(addDays(now,1)))>-1;
     if(mode==='next-7'||mode==='this-month'){
       var end=ymd(addDays(now, mode==='next-7'?6:29));
       return dates.some(function(d){return d>=today && d<=end;});
@@ -4656,6 +4665,9 @@ const APP_JS = `(function(){
     });
     if(countEl) countEl.textContent=matched+' מופעים';
     if(emptyEl) emptyEl.hidden=matched>0;
+    [].forEach.call(document.querySelectorAll('.date-quick .chip'),function(c){
+      c.setAttribute('aria-pressed', c.getAttribute('data-value')===state.date?'true':'false');
+    });
     var hm=document.getElementById('home-mag');
     if(hm) hm.hidden=!!(t||state.section||state.city||state.venue||(state.date&&state.date!=='all'));
     if(loadMoreWrap){
@@ -4704,6 +4716,8 @@ const APP_JS = `(function(){
     chip.addEventListener('click',function(){
       var f=chip.getAttribute('data-filter');
       var v=chip.getAttribute('data-value');
+      var quick=!!chip.closest('.date-quick');
+      if(quick && state.date===v) v='all'; // לחיצה חוזרת על כפתור מהיר מבטלת את הסינון
       state[f]=v;
       if(f==='city'){
         syncCityUI(v);
@@ -4711,10 +4725,14 @@ const APP_JS = `(function(){
         syncVenueUI(v);
       } else {
         [].slice.call(document.querySelectorAll('.chip[data-filter="'+f+'"]')).forEach(function(c){
-          c.classList.toggle('is-active', c===chip);
+          c.classList.toggle('is-active', c.getAttribute('data-value')===v);
         });
       }
       apply();
+      if(quick && v!=='all'){
+        var head=document.querySelector('.results-head');
+        if(head) head.scrollIntoView({block:'start'});
+      }
     });
   });
 
@@ -4823,6 +4841,8 @@ const APP_JS = `(function(){
   });
   panel.addEventListener('click',function(){setTimeout(sync,0);});
   panel.addEventListener('change',function(){setTimeout(sync,0);});
+  var quickRow=document.querySelector('.date-quick');
+  if(quickRow) quickRow.addEventListener('click',function(){setTimeout(sync,0);});
   sync();
 })();`;
 
