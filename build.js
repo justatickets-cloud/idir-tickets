@@ -2129,8 +2129,8 @@ function loadGuides(shows) {
     const r = parseRelated(meta.related);
     const ids = new Set(), genres = {};
     if (r && (r.secs || r.nameRe || r.descRe || r.folder)) shows.forEach(s => { if (relatedMatch(r, s)) { ids.add(String(s.id)); const g = categorySlug(s.section); genres[g] = (genres[g] || 0) + 1; } });
-    return { slug, url: '/magazine/' + slug + '/', title: meta.title || slug, date: meta.date || '', r, ids, genres };
-  });
+    return { slug, url: '/magazine/' + slug + '/', title: meta.title || slug, date: meta.date || '', image: meta.image || '', r, ids, genres };
+  }).filter(g => g.slug !== SERIES_HUB);
   return GUIDES.length;
 }
 // בעמוד מופע: עד 2 מדריכים שהמופע בנושא שלהם, הממוקד ביותר קודם
@@ -2169,12 +2169,16 @@ const BEGINNER_SERIES = [
   { slug: 'אופרה-למתחילים', name: 'אופרה למתחילים', text: 'מה ששואלים לפני הפעם הראשונה' },
   { slug: 'מוזיקה-קלאסית-למתחילים', name: 'מוזיקה קלאסית למתחילים', text: 'איך בוחרים את הקונצרט הראשון' },
   { slug: 'מחול-למתחילים', name: 'מחול למתחילים', text: 'בלט, טנגו, פלמנקו ומחול עכשווי' },
+  { slug: 'תיאטרון-למתחילים', name: 'תיאטרון למתחילים', text: 'סוגי ההצגות ואיך בוחרים הצגה ראשונה' },
+  { slug: 'איך-בוחרים-מחזמר', name: 'מחזות זמר', text: 'קלאסיקה מברודווי או מחזמר ישראלי: איך בוחרים' },
 ];
+const SERIES_HUB = 'עולם-התרבות-למתחילים'; // העמוד המרכזי של הסדרה (content/magazine)
 // כתבות אחרות באותו תחום: המדריך למתחילים מופיע ראשון ב"עוד במגזין"
 const BEGINNER_FOR = {
   'מוזיקה-לטינית-וטנגו': 'גאז-למתחילים', 'מופעי-מחווה-איך-בוחרים': 'גאז-למתחילים', 'קונצרטים-לאור-נרות-מה-זה': 'גאז-למתחילים', 'סילבסטר-2027-איפה-חוגגים': 'גאז-למתחילים',
   'רסיטלים-ופסטיבלי-פסנתר': 'מוזיקה-קלאסית-למתחילים', 'מוזיקה-עתיקה-ובארוק': 'מוזיקה-קלאסית-למתחילים', 'גיל-שוחט-מארח': 'מוזיקה-קלאסית-למתחילים',
   'אופרה-אופרטה-או-מחזמר': 'אופרה-למתחילים', 'מוזיקה-איטלקית-וצרפתית': 'אופרה-למתחילים',
+  'קומדיות-בתיאטרון': 'תיאטרון-למתחילים', 'דרמות-בתיאטרון': 'תיאטרון-למתחילים', 'תיאטרון-רפרטוארי-והפקה-עצמאית': 'תיאטרון-למתחילים', 'תיאטרון-הבימה-מדריך': 'תיאטרון-למתחילים', 'תיאטרון-הקאמרי-מדריך': 'תיאטרון-למתחילים',
   'בלט-לילדים': 'מחול-למתחילים', 'בלט-קלאסי-מודרני-ועכשווי': 'מחול-למתחילים',
 };
 const isBeginner = slug => BEGINNER_SERIES.some(b => b.slug === slug);
@@ -2183,7 +2187,11 @@ function beginnerSeriesBlock(slug) {
   const others = BEGINNER_SERIES.filter(b => b.slug !== slug && GUIDES.some(g => g.slug === b.slug));
   if (!others.length) return '';
   return '<aside class="mag-series"><h2>עולם התרבות למתחילים</h2><p>עוד מדריכים בסדרה:</p><div class="mag-series-row">'
-    + others.map(b => '<a href="/magazine/' + esc(b.slug) + '/"><strong>' + escText(b.name) + '</strong><span>' + escText(b.text) + '</span></a>').join('') + '</div></aside>';
+    + others.map(b => '<a href="/magazine/' + esc(b.slug) + '/"><strong>' + escText(b.name) + '</strong><span>' + escText(b.text) + '</span></a>').join('') + '</div><p class="mag-series-all"><a href="/magazine/' + SERIES_HUB + '/">לעמוד הסדרה ›</a></p></aside>';
+}
+// בעמוד המרכזי ([[סדרת-מתחילים]]): כרטיס לכל מדריך, עם התמונה של הכתבה עצמה
+function beginnerHubCards() {
+  return '<div class="mag-grid mag-hub-grid">' + BEGINNER_SERIES.map(b => ({ b, g: GUIDES.find(g => g.slug === b.slug) })).filter(x => x.g).map(({ b, g }) => '<article class="mag-card"><a class="mag-card-media" href="' + esc(g.url) + '">' + (g.image ? '<img loading="lazy" src="' + esc(g.image) + '" alt="' + esc(b.name) + '">' : '') + '</a><div class="mag-card-body"><h3 class="mag-card-title"><a href="' + esc(g.url) + '">' + escText(b.name) + '</a></h3><p class="mag-card-desc">' + escText(b.text) + '</p><a class="mag-card-link" href="' + esc(g.url) + '">למדריך ›</a></div></article>').join('') + '</div>';
 }
 
 // תיבת בחירה בכתבת הג'אז ([[בחירת-ג'אז]] בקובץ ה-md). השיוך לסגנון נבדק ידנית מול תיאור המופע בפיד.
@@ -2194,19 +2202,27 @@ const JAZZ_CHOOSER = [
   { want: 'קצב שמזיז את הגוף', style: "ג'אז לטיני", ids: ['88046', '86993'] },
   { want: 'קול שמעביר רגש', style: 'בלוז', ids: ['87933', '86692', '88202', '87576'] },
 ];
-function jazzChooserBlock(shows) {
-  const from = ymdStr(addDays(israelToday(), 3));
+const PLAYS_CHOOSER = [
+  { want: 'לצחוק בלי הפסקה', style: 'קומדיה ופארסה', ids: ['86325', '85946', '87853'] },
+  { want: 'סיפור שיישאר איתכם', style: 'דרמה', ids: ['86309', '84896', '85642'] },
+  { want: 'לצחוק וגם לחשוב', style: 'סאטירה', ids: ['87381', '86185', '88129'] },
+  { want: 'להכיר מחזאי גדול', style: 'קלאסיקה של התיאטרון', ids: ['82307', '85404'] }, // טנסי ויליאמס, חנוך לוין
+];
+const jazzChooserBlock = shows => chooserBlock(shows, JAZZ_CHOOSER, "איזו הופעת ג'אז מתאימה לכם?", '<a href="/jazz-blues/">לכל הופעות הג\'אז והבלוז בלוח</a>');
+const playsChooserBlock = shows => chooserBlock(shows, PLAYS_CHOOSER, 'איזו הצגה מתאימה לכם?', '<a href="/plays/">לכל ההצגות בלוח</a>');
+function chooserBlock(shows, chooser, title, allLink) {
+  const from = ymdStr(addDays(israelToday(), 10)); // מקדמים רק מועדים בעוד 10 ימים ומעלה
   const clean = x => String(x || '').replace(/(\d)\s*[—–]\s*(\d)/g, '$1/$2').replace(/(20\d\d)-(20\d\d)/g, '$1/$2').replace(/\s+[—–-]\s+|\s*[—–]\s*/g, ', ');
-  const rows = JAZZ_CHOOSER.map(c => {
+  const rows = chooser.map(c => {
     const hits = c.ids.map(id => shows.find(s => String(s.id) === id)).filter(s => s && s._url)
       .map(s => { const up = (s.Seances || []).filter(z => z.date >= from && !seanceSoldOut(z)).sort((a, b) => a.date.localeCompare(b.date)); return { s, z: up[0], n: up.length - 1 }; })
       .filter(x => x.z).sort((a, b) => a.z.date.localeCompare(b.z.date)).slice(0, 2);
     const list = hits.length
       ? hits.map(({ s, z, n }) => '<li><a href="' + esc(s._url) + '">' + escText(clean(s.name)) + '</a><span>' + formatDate(z.date) + (z.city ? ', ' + escText(z.city) : '') + (n === 1 ? ', ועוד מועד אחד' : n > 1 ? ', ועוד ' + n + ' מועדים' : '') + '</span></li>').join('')
-      : '<li><a href="/jazz-blues/">לכל הופעות הג\'אז והבלוז בלוח</a></li>';
+      : '<li>' + allLink + '</li>';
     return '<div class="mag-choose-item"><p><span>רוצים ' + escText(c.want) + '?</span><strong>' + escText(c.style) + '</strong></p><ul>' + list + '</ul></div>';
   }).join('');
-  return '<aside class="mag-choose"><h3>איזו הופעת ג\'אז מתאימה לכם?</h3><div class="mag-choose-grid">' + rows + '</div></aside>';
+  return '<aside class="mag-choose"><h3>' + escText(title) + '</h3><div class="mag-choose-grid">' + rows + '</div></aside>';
 }
 
 function relatedBlock(meta, shows) {
@@ -2268,7 +2284,7 @@ function loadMdArticles(shows) {
     const { meta, body } = parseFrontmatter(fs.readFileSync(path.join(dir, f), 'utf8'));
     const slug0 = guideSlug(meta, f);
     const rel = relatedBlock(meta, shows);
-    const bodyHtml = mdToHtml(body).replace("<p>[[בחירת-ג'אז]]</p>", () => jazzChooserBlock(shows)) + rel + beginnerSeriesBlock(slug0) + moreGuidesBlock(slug0);
+    const bodyHtml = mdToHtml(body).replace("<p>[[בחירת-ג'אז]]</p>", () => jazzChooserBlock(shows)).replace('<p>[[בחירת-תיאטרון]]</p>', () => playsChooserBlock(shows)).replace('<p>[[סדרת-מתחילים]]</p>', () => beginnerHubCards()) + rel + beginnerSeriesBlock(slug0) + moreGuidesBlock(slug0);
     const date = meta.date || new Date().toISOString().slice(0, 10);
     return {
       slug: slug0,
@@ -3078,10 +3094,10 @@ function buildMagazine(shows) {
       </div>
     </article>`;
   // חלוקת עמוד המגזין: מדריכים, ילדים ומשפחה, ומה קורה בקרוב (כתבות עם תאריך או לוח)
-  const magGroupOf = a => isBeginner(a.slug) ? 'beginners' : /ילד|פעוט|אורנה-פורת|קרקס/.test(a.slug) ? 'kids' : /202\d|סוף-השבוע/.test(a.slug) ? 'soon' : 'guides';
+  const magGroupOf = a => a.slug === SERIES_HUB ? 'hub' : isBeginner(a.slug) ? 'beginners' : /ילד|פעוט|אורנה-פורת|קרקס/.test(a.slug) ? 'kids' : /202\d|סוף-השבוע/.test(a.slug) ? 'soon' : 'guides';
   const magGroups = [['beginners', 'עולם התרבות למתחילים'], ['guides', 'כתבות ומדריכים'], ['kids', 'ילדים ומשפחה'], ['soon', 'מה קורה בקרוב']]
     .map(([id, name]) => ({ id, name, list: articles.filter(a => magGroupOf(a) === id) })).filter(g => g.list.length);
-  articles.forEach(a => { a.evergreen = magGroupOf(a) !== 'soon' && a.schemaType === 'Article' && !/שאלות-נפוצות/.test(a.slug); });
+  articles.forEach(a => { a.evergreen = !['soon', 'hub'].includes(magGroupOf(a)) && a.schemaType === 'Article' && !/שאלות-נפוצות/.test(a.slug); });
   const idxBody = `
 <article class="hub mag-index">
   <div class="wrap">
@@ -3089,7 +3105,8 @@ function buildMagazine(shows) {
     <h1 class="hub-title">מגזין תרבות ובילויים</h1>
     <p class="hub-intro">מדריכי בילוי, המלצות לסוף השבוע וכתבות תרבות של איידיר כרטיסים. כל מה שכדאי לדעת על עולם ההופעות, ההצגות והתרבות בישראל.</p>
     <nav class="mag-jump">${magGroups.map(g => `<a href="#${g.id}">${g.name}</a>`).join('')}<a href="/magazine/news/">חדשות ועדכונים</a></nav>
-    ${magGroups.map(g => `<h2 class="mag-section-title" id="${g.id}">${g.name}</h2>
+    ${magGroups.map(g => `<h2 class="mag-section-title" id="${g.id}">${g.name}</h2>${g.id === 'beginners' && articles.some(a => a.slug === SERIES_HUB) ? `
+    <p class="mag-series-all"><a href="/magazine/${SERIES_HUB}/">לעמוד הסדרה ›</a></p>` : ''}
     <div class="mag-grid">${g.list.map(magCard).join('\n')}</div>`).join('\n')}
     ${LANDING_PAGES.length ? `<h2 class="mag-section-title">חיפושים מובילים</h2>
     <div class="mag-grid">${LANDING_PAGES.map(p => `
@@ -4515,6 +4532,12 @@ span.btn-soldout{cursor:default}
 .mag-body .mag-series-row a{display:flex;flex-direction:column;gap:4px;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;text-decoration:none;color:inherit;line-height:1.4}
 .mag-series-row strong{color:var(--plum);font-size:17px}
 .mag-series-row span{color:var(--muted);font-size:14px}
+.mag-body .mag-series .mag-series-all{margin:16px 0 0}
+.mag-index .mag-series-all{margin:-8px 0 16px}
+.mag-series-all a{color:var(--plum);font-weight:700}
+.mag-body .mag-hub-grid{margin:0 0 26px;line-height:1.5}
+.mag-body .mag-hub-grid a{text-decoration:none}
+.mag-body .mag-hub-grid h3,.mag-body .mag-hub-grid p{margin:0}
 .mag-choose-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .mag-choose-item{padding:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;line-height:1.45}
 .mag-body .mag-choose-item p{margin:0 0 8px;display:flex;flex-direction:column}
