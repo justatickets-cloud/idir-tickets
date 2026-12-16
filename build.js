@@ -2155,10 +2155,58 @@ function moreGuidesBlock(slug) {
   const me = GUIDES.find(x => x.slug === slug);
   if (!me) return '';
   const score = o => Object.keys(me.genres).reduce((n, k) => n + Math.min(me.genres[k], o.genres[k] || 0), 0);
-  const picks = GUIDES.filter(x => x.slug !== slug && x.r).map(x => ({ x, sc: score(x) }))
-    .sort((a, b) => (b.sc - a.sc) || String(b.x.date).localeCompare(String(a.x.date))).slice(0, 3).map(o => o.x);
+  const first = GUIDES.filter(x => x.slug === BEGINNER_FOR[slug]);
+  const rest = GUIDES.filter(x => x.slug !== slug && x.r && !first.includes(x) && !(isBeginner(slug) && isBeginner(x.slug))).map(x => ({ x, sc: score(x) }))
+    .sort((a, b) => (b.sc - a.sc) || String(b.x.date).localeCompare(String(a.x.date))).map(o => o.x);
+  const picks = [...first, ...rest].slice(0, 3);
   if (!picks.length) return '';
   return '<h2>עוד במגזין</h2><ul class="mag-more">' + picks.map(x => '<li><a href="' + esc(x.url) + '">' + escText(x.title) + '</a></li>').join('') + '</ul>';
+}
+
+// סדרת "עולם התרבות למתחילים": תיבה בסוף כל כתבה בסדרה, וקבוצה משלה בעמוד המגזין
+const BEGINNER_SERIES = [
+  { slug: 'גאז-למתחילים', name: "ג'אז למתחילים", text: 'ביג בנד, טריו, לטיני ובלוז: מה ההבדל ואיך בוחרים' },
+  { slug: 'אופרה-למתחילים', name: 'אופרה למתחילים', text: 'מה ששואלים לפני הפעם הראשונה' },
+  { slug: 'מוזיקה-קלאסית-למתחילים', name: 'מוזיקה קלאסית למתחילים', text: 'איך בוחרים את הקונצרט הראשון' },
+  { slug: 'מחול-למתחילים', name: 'מחול למתחילים', text: 'בלט, טנגו, פלמנקו ומחול עכשווי' },
+];
+// כתבות אחרות באותו תחום: המדריך למתחילים מופיע ראשון ב"עוד במגזין"
+const BEGINNER_FOR = {
+  'מוזיקה-לטינית-וטנגו': 'גאז-למתחילים', 'מופעי-מחווה-איך-בוחרים': 'גאז-למתחילים', 'קונצרטים-לאור-נרות-מה-זה': 'גאז-למתחילים', 'סילבסטר-2027-איפה-חוגגים': 'גאז-למתחילים',
+  'רסיטלים-ופסטיבלי-פסנתר': 'מוזיקה-קלאסית-למתחילים', 'מוזיקה-עתיקה-ובארוק': 'מוזיקה-קלאסית-למתחילים', 'גיל-שוחט-מארח': 'מוזיקה-קלאסית-למתחילים',
+  'אופרה-אופרטה-או-מחזמר': 'אופרה-למתחילים', 'מוזיקה-איטלקית-וצרפתית': 'אופרה-למתחילים',
+  'בלט-לילדים': 'מחול-למתחילים', 'בלט-קלאסי-מודרני-ועכשווי': 'מחול-למתחילים',
+};
+const isBeginner = slug => BEGINNER_SERIES.some(b => b.slug === slug);
+function beginnerSeriesBlock(slug) {
+  if (!isBeginner(slug)) return '';
+  const others = BEGINNER_SERIES.filter(b => b.slug !== slug && GUIDES.some(g => g.slug === b.slug));
+  if (!others.length) return '';
+  return '<aside class="mag-series"><h2>עולם התרבות למתחילים</h2><p>עוד מדריכים בסדרה:</p><div class="mag-series-row">'
+    + others.map(b => '<a href="/magazine/' + esc(b.slug) + '/"><strong>' + escText(b.name) + '</strong><span>' + escText(b.text) + '</span></a>').join('') + '</div></aside>';
+}
+
+// תיבת בחירה בכתבת הג'אז ([[בחירת-ג'אז]] בקובץ ה-md). השיוך לסגנון נבדק ידנית מול תיאור המופע בפיד.
+// מוצגים עד 2 מופעים קרובים לכל סגנון (בעוד 3 ימים ומעלה, עם כרטיסים). מופע שהסתיים יורד לבד.
+const JAZZ_CHOOSER = [
+  { want: 'אנרגיה גדולה והרבה נגנים על הבמה', style: 'ביג בנד', ids: ['87405', '88051', '87200'] },
+  { want: 'ערב אינטימי שבו שומעים כל כלי', style: 'טריו', ids: ['86719'] },
+  { want: 'קצב שמזיז את הגוף', style: "ג'אז לטיני", ids: ['88046', '86993'] },
+  { want: 'קול שמעביר רגש', style: 'בלוז', ids: ['87933', '86692', '88202', '87576'] },
+];
+function jazzChooserBlock(shows) {
+  const from = ymdStr(addDays(israelToday(), 3));
+  const clean = x => String(x || '').replace(/(\d)\s*[—–]\s*(\d)/g, '$1/$2').replace(/(20\d\d)-(20\d\d)/g, '$1/$2').replace(/\s+[—–-]\s+|\s*[—–]\s*/g, ', ');
+  const rows = JAZZ_CHOOSER.map(c => {
+    const hits = c.ids.map(id => shows.find(s => String(s.id) === id)).filter(s => s && s._url)
+      .map(s => { const up = (s.Seances || []).filter(z => z.date >= from && !seanceSoldOut(z)).sort((a, b) => a.date.localeCompare(b.date)); return { s, z: up[0], n: up.length - 1 }; })
+      .filter(x => x.z).sort((a, b) => a.z.date.localeCompare(b.z.date)).slice(0, 2);
+    const list = hits.length
+      ? hits.map(({ s, z, n }) => '<li><a href="' + esc(s._url) + '">' + escText(clean(s.name)) + '</a><span>' + formatDate(z.date) + (z.city ? ', ' + escText(z.city) : '') + (n === 1 ? ', ועוד מועד אחד' : n > 1 ? ', ועוד ' + n + ' מועדים' : '') + '</span></li>').join('')
+      : '<li><a href="/jazz-blues/">לכל הופעות הג\'אז והבלוז בלוח</a></li>';
+    return '<div class="mag-choose-item"><p><span>רוצים ' + escText(c.want) + '?</span><strong>' + escText(c.style) + '</strong></p><ul>' + list + '</ul></div>';
+  }).join('');
+  return '<aside class="mag-choose"><h3>איזו הופעת ג\'אז מתאימה לכם?</h3><div class="mag-choose-grid">' + rows + '</div></aside>';
 }
 
 function relatedBlock(meta, shows) {
@@ -2220,7 +2268,7 @@ function loadMdArticles(shows) {
     const { meta, body } = parseFrontmatter(fs.readFileSync(path.join(dir, f), 'utf8'));
     const slug0 = guideSlug(meta, f);
     const rel = relatedBlock(meta, shows);
-    const bodyHtml = mdToHtml(body) + rel + moreGuidesBlock(slug0);
+    const bodyHtml = mdToHtml(body).replace("<p>[[בחירת-ג'אז]]</p>", () => jazzChooserBlock(shows)) + rel + beginnerSeriesBlock(slug0) + moreGuidesBlock(slug0);
     const date = meta.date || new Date().toISOString().slice(0, 10);
     return {
       slug: slug0,
@@ -3030,8 +3078,8 @@ function buildMagazine(shows) {
       </div>
     </article>`;
   // חלוקת עמוד המגזין: מדריכים, ילדים ומשפחה, ומה קורה בקרוב (כתבות עם תאריך או לוח)
-  const magGroupOf = a => /ילד|פעוט|אורנה-פורת|קרקס/.test(a.slug) ? 'kids' : /202\d|סוף-השבוע/.test(a.slug) ? 'soon' : 'guides';
-  const magGroups = [['guides', 'כתבות ומדריכים'], ['kids', 'ילדים ומשפחה'], ['soon', 'מה קורה בקרוב']]
+  const magGroupOf = a => isBeginner(a.slug) ? 'beginners' : /ילד|פעוט|אורנה-פורת|קרקס/.test(a.slug) ? 'kids' : /202\d|סוף-השבוע/.test(a.slug) ? 'soon' : 'guides';
+  const magGroups = [['beginners', 'עולם התרבות למתחילים'], ['guides', 'כתבות ומדריכים'], ['kids', 'ילדים ומשפחה'], ['soon', 'מה קורה בקרוב']]
     .map(([id, name]) => ({ id, name, list: articles.filter(a => magGroupOf(a) === id) })).filter(g => g.list.length);
   articles.forEach(a => { a.evergreen = magGroupOf(a) !== 'soon' && a.schemaType === 'Article' && !/שאלות-נפוצות/.test(a.slug); });
   const idxBody = `
@@ -4460,6 +4508,23 @@ span.btn-soldout{cursor:default}
 .show-guide a,.genre-guides a,.mag-more a{color:var(--plum);font-weight:700}
 .genre-guides{margin:0 0 16px;line-height:1.9}
 .mag-more{padding-inline-start:20px;line-height:2}
+.mag-series,.mag-choose{margin:28px 0;padding:20px;background:var(--bg);border:1px solid var(--line);border-radius:var(--radius)}
+.mag-body .mag-series h2,.mag-body .mag-choose h3{margin:0 0 10px;font-size:20px}
+.mag-body .mag-series p{margin:0 0 12px}
+.mag-series-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.mag-body .mag-series-row a{display:flex;flex-direction:column;gap:4px;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;text-decoration:none;color:inherit;line-height:1.4}
+.mag-series-row strong{color:var(--plum);font-size:17px}
+.mag-series-row span{color:var(--muted);font-size:14px}
+.mag-choose-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mag-choose-item{padding:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;line-height:1.45}
+.mag-body .mag-choose-item p{margin:0 0 8px;display:flex;flex-direction:column}
+.mag-choose-item p span{color:var(--muted);font-size:15px}
+.mag-choose-item p strong{font-size:19px}
+.mag-body .mag-choose-item ul{margin:0;padding:0;list-style:none}
+.mag-choose-item li{padding:7px 0;border-top:1px solid var(--line);font-size:15px}
+.mag-choose-item li a{color:var(--plum);font-weight:700;display:block}
+.mag-choose-item li span{color:var(--muted);font-size:14px}
+@media(max-width:640px){.mag-series,.mag-choose{padding:16px}.mag-series-row,.mag-choose-grid{grid-template-columns:1fr}}
 .mag-body .mag-cards{grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin:0 0 18px;line-height:1.5}
 .mag-body .mag-cards a{text-decoration:none;color:inherit}
 .mag-body .mag-cards .btn-primary{color:#fff;font-size:14px;padding:8px 14px}
