@@ -806,6 +806,8 @@ function buildHubPages(shows) {
       { name: cfg.h1, url: canonical },
     ]);
     const cards = matched.map(showCard).join('\n');
+    // עמוד של שנה שעברה בלי מופעים: נשאר בלי 404, עם noindex וקישור לשנה הנוכחית
+    const pastYear = /^year-\d{4}$/.test(cfg.when) && Number(cfg.when.slice(5)) < CUR_YEAR;
     // עמוד שנה: חלוקה לחודשים לפי המועד הראשון באותה שנה, סינון לפי סוג, "הצג עוד" בכל חודש
     const byMonth = cfg.when === 'year-2027' && matched.length ? yearMonthsBody(matched, '2027') : null;
 
@@ -818,11 +820,11 @@ function buildHubPages(shows) {
     <div class="results-head">
       <span class="results-count">${matched.length} מופעים</span>
     </div>
-    ${byMonth ? byMonth.html : matched.length ? `<div class="grid">\n${cards}\n</div>` : hubEmpty()}
+    ${byMonth ? byMonth.html : matched.length ? `<div class="grid">\n${cards}\n</div>` : pastYear ? `<p class="hub-intro">שנת ${cfg.when.slice(5)} הסתיימה. <a href="/הופעות-${CUR_YEAR}">ללוח ההופעות של ${CUR_YEAR} ›</a></p>` : hubEmpty()}
   </div>
 </article>${byMonth ? '\n' + YEAR_SCRIPT : ''}`;
 
-    const html = page({ title: cfg.title, description: cfg.desc, canonical, head: crumb, body });
+    const html = page({ title: cfg.title, description: cfg.desc, canonical, head: crumb + (pastYear && !matched.length ? '\n<meta name="robots" content="noindex, follow">' : ''), body });
     fs.writeFileSync(path.join(BRAND.outDir, `${cfg.slug}.html`), html, 'utf8');
     results[cfg.slug] = matched.length;
   });
@@ -2909,7 +2911,7 @@ function buildLandingPages(shows) {
       title: def.title + ' | איידיר כרטיסים',
       description: def.desc,
       canonical,
-      head: crumb + `\n<script type="application/ld+json">${JSON.stringify(itemList)}</script>`,
+      head: crumb + `\n<script type="application/ld+json">${JSON.stringify(itemList)}</script>` + (matched.length ? '' : '\n<meta name="robots" content="noindex, follow">'),
       body,
     });
     const dir = path.join(BRAND.outDir, 'magazine', def.slug);
