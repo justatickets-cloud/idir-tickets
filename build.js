@@ -894,6 +894,20 @@ const heCount = (n, one, many) => (n === 1 ? one : `${n} ${many}`);
 const heCountP = (p, n, one, many) => (n === 1 ? p + one : `${p}-${n} ${many}`);
 const todayIso = () => ymdStr(israelToday());
 
+// עותק של מופע לעמוד של מקום אחד (אולם או עיר): רק המועדים העתידיים שם, עם התאריך, העיר והמחיר שלהם.
+// בלי זה הכרטיס מציג את המועד הקרוב בארץ, גם כשהוא באולם אחר. מחזיר null כשאין שם מועד קרוב.
+function showAt(show, seanceOk) {
+  const t = todayIso();
+  const win = (show.Seances || []).filter(x => x.date >= t && seanceOk(x))
+    .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+  if (!win.length) return null;
+  const mins = win.map(x => Number(x.priceMin)).filter(n => n > 0);
+  const maxs = win.map(x => Number(x.priceMax)).filter(n => n > 0);
+  return { ...show, Seances: win, dateFrom: win[0].date,
+    priceMin: mins.length ? Math.min(...mins) : show.priceMin,
+    priceMax: maxs.length ? Math.max(...maxs) : show.priceMax };
+}
+
 // האירועים הקרובים בעיר: לפי המועד הקרוב באותה עיר
 function cityShows(shows, city) {
   const t = todayIso();
@@ -901,7 +915,7 @@ function cityShows(shows, city) {
     .map(s => ({ s, next: (s.Seances || []).filter(x => x.city === city && x.date >= t).map(x => x.date).sort()[0] }))
     .filter(x => x.next && !showSoldOut(x.s))
     .sort((a, b) => a.next.localeCompare(b.next))
-    .map(x => ({ show: x.s, next: x.next }));
+    .map(x => ({ show: x.s, next: x.next, at: showAt(x.s, z => z.city === city) }));
 }
 
 // אולמות: אולמות של אותו מבנה ("— אולם 1", "— אולם 2") מוצגים כשם אחד, הקישור לנפוץ שבהם
@@ -988,9 +1002,10 @@ function yearMonthsBody(matched, y) {
   return { html: `${nav}\n    ${secChips}\n    ${sections}` };
 }
 
+// x.at = המופע עם המועדים של העמוד הזה בלבד (עיר, יום)
 function cardsWithMore(list) {
   const cards = list.map((x, i) => {
-    const c = showCard(x.show);
+    const c = showCard(x.at || x.show);
     return i < CITY_FIRST ? c : c.replace('<article class="card', '<article class="card is-more');
   }).join('\n');
   const more = list.length > CITY_FIRST
@@ -1090,7 +1105,7 @@ function cityMoreSection(show) {
   return `<section class="wrap related city-more">
     <h2 class="section-title">עוד ${escText(cfg.inForm)}</h2>
     <div class="grid">
-${list.slice(0, 5).map(x => showCard(x.show)).join('\n')}
+${list.slice(0, 5).map(x => showCard(x.at || x.show)).join('\n')}
     </div>
     ${list.length > 5 ? `<p class="hanukkah-hub-link"><a href="/${cfg.slug}/">לכל האירועים ${escText(cfg.inForm)} (${list.length}) ›</a></p>` : ''}
   </section>`;
@@ -1114,7 +1129,7 @@ const nextSaturdayIso = () => ilIso((6 - israelToday().getDay() + 7) % 7);
 
 function kidsList(shows, seanceOk) {
   return shows.filter(s => isKidsShow(s) && !showSoldOut(s))
-    .map(s => ({ show: s, next: (s.Seances || []).filter(seanceOk).map(x => x.date).sort()[0] }))
+    .map(s => ({ show: s, next: (s.Seances || []).filter(seanceOk).map(x => x.date).sort()[0], at: showAt(s, seanceOk) }))
     .filter(x => x.next)
     .sort((a, b) => a.next.localeCompare(b.next));
 }
@@ -1966,7 +1981,11 @@ function buildArtistPages() {
 function buildVenuePages() {
   VENUE_REGISTRY.forEach(v => {
     const canonical = `${BRAND.domain}${v.url}`;
-    const cards = v.shows.map(showCard).join('\n');
+    // רק המועדים באולם הזה, לפי סדר התאריכים כאן
+    const list = v.shows.map(s => showAt(s, z => z.hall === v.hall)).filter(Boolean)
+      .sort((a, b) => a.dateFrom.localeCompare(b.dateFrom));
+    const cards = list.map(showCard).join('\n');
+    const nextUp = list.find(s => !showSoldOut(s));
     const crumb = breadcrumbSchema([
       { name: 'בית', url: BRAND.domain + '/' },
       { name: v.hall, url: canonical },
@@ -1984,7 +2003,7 @@ function buildVenuePages() {
       },
     };
     const loc = [v.address, v.city].filter(Boolean).join(', ');
-    const aiLede = `בעמוד זה מרוכזים ${v.shows.length} מופעים ואירועים הקרובים ב${v.hall}${v.city ? `, ${v.city}` : ''}, כולל מועדים, מחירים וכרטיסים. ניתן להזמין כרטיסים לכל האירועים ישירות מהעמוד.`;
+    const aiLede = `${list.length === 1 ? 'בעמוד זה מופיע האירוע הקרוב' : list.length ? `בעמוד זה מרוכזים ${list.length} המופעים והאירועים הקרובים` : 'בעמוד זה יופיעו המופעים הקרובים'} ב${v.hall}${v.city ? `, ${v.city}` : ''}, כולל מועדים, מחירים וכרטיסים. ניתן להזמין כרטיסים לכל האירועים ישירות מהעמוד.`;
     const body = `
 <article class="hub">
   <div class="wrap">
@@ -1993,15 +2012,16 @@ function buildVenuePages() {
     <p class="show-lead">${escText(aiLede)}</p>
     <p class="genre-guides">לפני שבוחרים מקום: <a href="/magazine/מדריך-אולמות-הופעות-איפה-כדאי-לשבת/">מדריך האולמות, איפה כדאי לשבת ›</a></p>
     <p class="hub-intro">לוח המופעים והאירועים הקרובים ב${escText(v.hall)}${loc ? ' · ' + escText(loc) : ''}. מועדים, מחירים וכרטיסים מעודכנים בזמן אמת.</p>
-    <div class="results-head"><span class="results-count">${v.shows.length} מופעים</span></div>
-    ${v.shows.length ? `<div class="grid" id="results">\n${cards}\n</div>` : hubEmpty()}
+    ${nextUp ? `<p class="hub-intro">האירוע הקרוב: <a href="${esc(nextUp._url)}">${escText(heTitle(nextUp.name))}</a>, ${formatDate(nextUp.dateFrom)}.</p>` : ''}
+    <div class="results-head"><span class="results-count">${heCount(list.length, 'מופע אחד', 'מופעים')}</span></div>
+    ${list.length ? `<div class="grid" id="results">\n${cards}\n</div>` : hubEmpty()}
   </div>
 </article>
-${v.shows.length ? HUB_STICKY : ''}`;
+${list.length ? HUB_STICKY : ''}`;
     const html = page({
       title: `${v.hall} לוח מופעים וכרטיסים | איידיר כרטיסים`,
-      description: clipDesc(v.shows.length
-        ? `${v.hall}${v.city ? ', ' + v.city : ''}: ${v.shows.length === 1 ? 'מופע אחד קרוב' : v.shows.length + ' מופעים קרובים'}, ביניהם ${v.shows.slice(0, 3).map(s => s.name).join(', ')}. מועדים, מחירים וכרטיסים.`
+      description: clipDesc(list.length
+        ? `${v.hall}${v.city ? ', ' + v.city : ''}: ${list.length === 1 ? 'מופע אחד קרוב' : list.length + ' מופעים קרובים'}, ביניהם ${list.slice(0, 3).map(s => s.name).join(', ')}. מועדים, מחירים וכרטיסים.`
         : `לוח המופעים ב${v.hall}${v.city ? ', ' + v.city : ''}: מועדים, מחירים וכרטיסים למופעים הקרובים.`),
       canonical,
       head: crumb + `\n<script type="application/ld+json">${JSON.stringify(placeSchema)}</script>`,
