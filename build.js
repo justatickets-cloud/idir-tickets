@@ -312,7 +312,7 @@ function matchAltPage(ids, own) {
 function venueAlt(v) {
   const votes = {};
   for (const s of v.shows) for (const se of s.Seances || []) {
-    if (se.hall !== v.hall) continue;
+    if (!v.halls.includes(se.hall)) continue;
     MY_HALLS[se.id] = v.url;
     const p = ALT_HALLS[se.id]; if (p) votes[p] = (votes[p] || 0) + 1;
   }
@@ -953,6 +953,13 @@ function nearLinks(cfg) {
   return `<p class="landing-related">הופעות בסביבה: ${items.map(c => `<a href="/${c.slug}/">${escText(c.name)}</a>`).join(' · ')}</p>`;
 }
 
+// כל עמודי האולמות של העיר
+function cityVenueLinks(cfg) {
+  const items = VENUE_REGISTRY.filter(v => v.city === cfg.city).sort((a, b) => b.shows.length - a.shows.length);
+  if (items.length < 2) return '';
+  return `<p class="landing-related">אולמות ${escText(cfg.inForm)}: ${items.map(v => `<a href="${esc(v.url)}">${escText(dashToComma(heProse(v.label)))}</a>`).join(' · ')}</p>`;
+}
+
 // "הצג עוד": CITY_FIRST כרטיסים גלויים, השאר נפתחים ב-10
 const MORE_BTN_SCRIPT = `<script>(function(){var b=document.getElementById('more-btn');if(!b)return;b.addEventListener('click',function(){var h=[].slice.call(document.querySelectorAll('#results .card.is-more'));h.slice(0,10).forEach(function(c){c.classList.remove('is-more')});var r=h.length-10;if(r<=0)b.parentNode.removeChild(b);else b.textContent='הצג עוד ('+r+')'})})();</script>`;
 
@@ -1076,6 +1083,7 @@ function buildCityPages(shows) {
       <span class="results-count">${heCount(list.length, 'מופע אחד', 'מופעים')}</span>
     </div>
     ${list.length ? grid : hubEmpty()}
+    ${cityVenueLinks(cfg)}
     ${nearLinks(cfg)}
     ${kidsN >= KIDS_MIN_SHOWS ? `<p class="landing-related">לילדים ${escText(cfg.inForm)}: <a href="/${kidsSlug(cfg)}/">הצגות ילדים (${kidsN}) ›</a></p>` : ''}
     ${cf.html}
@@ -1829,6 +1837,13 @@ let VENUE_REGISTRY = [];    // { hall, slug, url, shows, city, address }
 const artistUrlByName = {}; // name -> /artist/slug/
 const venueUrlByHall = {};  // hall -> /venues/slug/
 
+// אולמות של אותו תיאטרון שמוצגים בעמוד אחד, בכתובת של האולם הראשי (main)
+const VENUE_GROUPS = [
+  { main: 'תיאטרון צוותא תל אביב - צוותא 2', halls: ['תיאטרון צוותא תל אביב - צוותא 2', 'תיאטרון צוותא תל אביב - אולם לולה - צוותא 1'],
+    name: 'תיאטרון צוותא תל אביב', title: 'צוותא תל אביב: לוח הופעות והצגות, צוותא 1 וצוותא 2',
+    intro: 'בעמוד הזה מופיעים המופעים בשני האולמות של צוותא: צוותא 1 (אולם לולה) וצוותא 2. בכל מופע כדאי לבדוק בטבלת המועדים באיזה אולם הוא מתקיים.' },
+];
+
 // מקצה מרשמי אמנים ואולמות (לפני buildShow, כדי לאפשר קישוריות פנימית)
 function assignHubs(shows) {
   // אמנים: לפי שמות "נקיים"
@@ -1848,6 +1863,11 @@ function assignHubs(shows) {
   const byHall = {};
   shows.forEach(s => [...new Set((s.Seances || []).map(z => z.hall).filter(Boolean))]
     .forEach(h => (byHall[h] = byHall[h] || []).push(s)));
+  VENUE_GROUPS.forEach(g => {
+    const all = [...new Set(g.halls.flatMap(h => byHall[h] || []))];
+    g.halls.forEach(h => delete byHall[h]);
+    if (all.length) byHall[g.main] = all;
+  });
   const vUsed = new Set();
   VENUE_REGISTRY = Object.keys(byHall).filter(h => byHall[h].length >= 2)
     .sort((a, b) => a.localeCompare(b, 'he')).map(hall => {
@@ -1855,14 +1875,16 @@ function assignHubs(shows) {
       if (vUsed.has(slug)) slug += '-' + byHall[hall][0].id;
       vUsed.add(slug);
       const url = `/venues/${slug}/`;
-      venueUrlByHall[hall] = url;
+      const group = VENUE_GROUPS.find(g => g.main === hall) || null;
+      const halls = group ? group.halls : [hall];
+      halls.forEach(h => { venueUrlByHall[h] = url; });
       // כתובת/עיר מייצגת מתוך מועד באולם זה
       let city = '', address = '';
       for (const s of byHall[hall]) {
-        const se = (s.Seances || []).find(z => z.hall === hall);
+        const se = (s.Seances || []).find(z => halls.includes(z.hall));
         if (se) { city = se.city || city; address = se.address || address; if (city) break; }
       }
-      return { hall, slug, url, shows: byHall[hall], city, address };
+      return { hall, halls, group, label: group ? group.name : hall, slug, url, shows: byHall[hall], city, address };
     });
 }
 
@@ -1982,36 +2004,37 @@ function buildVenuePages() {
   VENUE_REGISTRY.forEach(v => {
     const canonical = `${BRAND.domain}${v.url}`;
     // רק המועדים באולם הזה, לפי סדר התאריכים כאן
-    const list = v.shows.map(s => showAt(s, z => z.hall === v.hall)).filter(Boolean)
+    const list = v.shows.map(s => showAt(s, z => v.halls.includes(z.hall))).filter(Boolean)
       .sort((a, b) => a.dateFrom.localeCompare(b.dateFrom));
     const cards = list.map(showCard).join('\n');
     const nextUp = list.find(s => !showSoldOut(s));
     const crumb = breadcrumbSchema([
       { name: 'בית', url: BRAND.domain + '/' },
-      { name: v.hall, url: canonical },
+      { name: v.label, url: canonical },
     ]);
     const placeSchema = {
       '@context': 'https://schema.org',
       '@type': 'Place',
-      name: v.hall,
+      name: v.label,
       url: canonical,
       address: {
         '@type': 'PostalAddress',
-        streetAddress: v.address || v.hall,
+        streetAddress: v.address || v.label,
         addressLocality: v.city || undefined,
         addressCountry: 'IL',
       },
     };
     const loc = [v.address, v.city].filter(Boolean).join(', ');
-    const aiLede = `${list.length === 1 ? 'בעמוד זה מופיע האירוע הקרוב' : list.length ? `בעמוד זה מרוכזים ${list.length} המופעים והאירועים הקרובים` : 'בעמוד זה יופיעו המופעים הקרובים'} ב${v.hall}${v.city ? `, ${v.city}` : ''}, כולל מועדים, מחירים וכרטיסים. ניתן להזמין כרטיסים לכל האירועים ישירות מהעמוד.`;
+    const aiLede = `${list.length === 1 ? 'בעמוד זה מופיע האירוע הקרוב' : list.length ? `בעמוד זה מרוכזים ${list.length} המופעים והאירועים הקרובים` : 'בעמוד זה יופיעו המופעים הקרובים'} ב${v.label}${v.city ? `, ${v.city}` : ''}, כולל מועדים, מחירים וכרטיסים. ניתן להזמין כרטיסים לכל האירועים ישירות מהעמוד.`;
     const body = `
 <article class="hub">
   <div class="wrap">
-    <nav class="breadcrumb"><a href="/">בית</a> <span>›</span> <span>אולמות</span> <span>›</span> <span class="current">${escText(v.hall)}</span></nav>
-    <h1 class="hub-title">${escText(v.hall)}</h1>
+    <nav class="breadcrumb"><a href="/">בית</a> <span>›</span> <span>אולמות</span> <span>›</span> <span class="current">${escText(v.label)}</span></nav>
+    <h1 class="hub-title">${escText(v.label)}</h1>
     <p class="show-lead">${escText(aiLede)}</p>
     <p class="genre-guides">לפני שבוחרים מקום: <a href="/magazine/מדריך-אולמות-הופעות-איפה-כדאי-לשבת/">מדריך האולמות, איפה כדאי לשבת ›</a></p>
-    <p class="hub-intro">לוח המופעים והאירועים הקרובים ב${escText(v.hall)}${loc ? ' · ' + escText(loc) : ''}. מועדים, מחירים וכרטיסים מעודכנים בזמן אמת.</p>
+    <p class="hub-intro">לוח המופעים והאירועים הקרובים ב${escText(v.label)}${loc ? ' · ' + escText(loc) : ''}. מועדים, מחירים וכרטיסים מעודכנים בזמן אמת.</p>
+    ${v.group ? `<p class="hub-intro">${escText(v.group.intro)}</p>` : ''}
     ${nextUp ? `<p class="hub-intro">האירוע הקרוב: <a href="${esc(nextUp._url)}">${escText(heTitle(nextUp.name))}</a>, ${formatDate(nextUp.dateFrom)}.</p>` : ''}
     <div class="results-head"><span class="results-count">${heCount(list.length, 'מופע אחד', 'מופעים')}</span></div>
     ${list.length ? `<div class="grid" id="results">\n${cards}\n</div>` : hubEmpty()}
@@ -2019,10 +2042,10 @@ function buildVenuePages() {
 </article>
 ${list.length ? HUB_STICKY : ''}`;
     const html = page({
-      title: `${v.hall} לוח מופעים וכרטיסים | איידיר כרטיסים`,
+      title: v.group ? `${v.group.title} | איידיר` : `${v.label} לוח מופעים וכרטיסים | איידיר כרטיסים`,
       description: clipDesc(list.length
-        ? `${v.hall}${v.city ? ', ' + v.city : ''}: ${list.length === 1 ? 'מופע אחד קרוב' : list.length + ' מופעים קרובים'}, ביניהם ${list.slice(0, 3).map(s => s.name).join(', ')}. מועדים, מחירים וכרטיסים.`
-        : `לוח המופעים ב${v.hall}${v.city ? ', ' + v.city : ''}: מועדים, מחירים וכרטיסים למופעים הקרובים.`),
+        ? `${v.label}${v.city ? ', ' + v.city : ''}: ${list.length === 1 ? 'מופע אחד קרוב' : list.length + ' מופעים קרובים'}, ביניהם ${list.slice(0, 3).map(s => s.name).join(', ')}. מועדים, מחירים וכרטיסים.`
+        : `לוח המופעים ב${v.label}${v.city ? ', ' + v.city : ''}: מועדים, מחירים וכרטיסים למופעים הקרובים.`),
       canonical,
       head: crumb + `\n<script type="application/ld+json">${JSON.stringify(placeSchema)}</script>`,
       body,
@@ -2051,6 +2074,17 @@ function loadEnrichments() {
 // החלפת טקסט הפיד של בראבו בנוסח שלנו, כשהמקור משובש: about = פסקאות במקום description, announce = שורת הפתיחה
 // תמונות שבראבו מחק אחרי סוף המופע (404). עותק שמור אצלנו ב-assets/
 const IMAGE_OVERRIDES = { '87489': '/assets/celtic-throne-mystery-of-ireland.jpg' };
+// כותרת לפי מה שמחפשים בגוגל, ותיאור עם המועד, האולם והמחיר מהפיד
+const SHOW_SEO = {
+  '87863': { title: y => `דני סנדרסון הופעות ${y}: מופע להקה, מועדים וכרטיסים`, linkText: 'דני סנדרסון, מופע להקה' },
+};
+// מופעים עם שירים של אותו יוצר: קישור לעמוד ההופעה שלו, כל עוד היא בפיד
+const SHOW_CROSS_LINKS = { '87638': '87863', '88027': '87863' };
+function crossLinkBlock(show) {
+  const to = SHOW_CROSS_LINKS[String(show.id)];
+  const s = to && ALL_LIVE_SHOWS.find(x => String(x.id) === to && !showSoldOut(x));
+  return s ? `<p class="show-guide">גם בלוח: <a href="${esc(s._url)}">${escText(SHOW_SEO[to].linkText)} ›</a></p>` : '';
+}
 function applyFeedOverrides(shows) {
   shows.forEach(show => {
     if (IMAGE_OVERRIDES[String(show.id)]) show.image = BRAND.domain + IMAGE_OVERRIDES[String(show.id)];
@@ -2549,9 +2583,10 @@ ${featured.map(f => `<h3><a href="${esc(f.x.s._url)}">${escText(f.x.s.name)}</a>
 
 // מדריך אולמות נצחי (Evergreen) — מקשר לעמודי האולמות הייעודיים
 function venuesSeatingGuide() {
-  const top = [...VENUE_REGISTRY].sort((a, b) => b.shows.length - a.shows.length).slice(0, 12);
+  const ranked = [...VENUE_REGISTRY].sort((a, b) => b.shows.length - a.shows.length);
+  const top = [...ranked.slice(0, 12), ...ranked.slice(12).filter(v => v.group)];
   const venueLinks = top.map(v =>
-    `<li><a href="${esc(v.url)}"><strong>${escText(v.hall)}</strong></a>${v.city ? ', ' + escText(v.city) : ''} · ${v.shows.length} מופעים קרובים</li>`).join('\n');
+    `<li><a href="${esc(v.url)}"><strong>${escText(v.label)}</strong></a>${v.city ? ', ' + escText(v.city) : ''} · ${v.shows.length} מופעים קרובים</li>`).join('\n');
   const image = (top[0] && (top[0].shows.find(s => s.image) || {}).image) || '';
   // קישור לעמוד אולם לפי מילת מפתח (אם קיים בנתונים), אחרת טקסט רגיל
   const linkVenue = (kw, label) => {
@@ -3215,7 +3250,7 @@ function newsItems(shows) {
     const lede = firstSentence(s.announce || s.description) || `${s.name} מצטרף ללוח ההופעות המתעדכן שלנו.`;
     const when = se.date ? `${formatDate(se.date)}${se.time ? ` בשעה ${formatTime(se.time)}` : ''}` : '';
     const venue = se.hall ? escText(se.hall + (se.city ? `, ${se.city}` : '')) : (se.city ? escText(se.city) : '');
-    const v = VENUE_REGISTRY.find(x => se.hall && x.hall === se.hall && x.shows.length > 0);
+    const v = VENUE_REGISTRY.find(x => se.hall && x.halls.includes(se.hall) && x.shows.length > 0);
     const venueHtml = v ? `<a href="${esc(v.url)}">${venue}</a>` : venue;
     const buy = seanceSoldOut(se) ? '<span class="soldout">אזלו הכרטיסים</span>'
       : (se.link ? `<a class="news-cta" href="${esc(affiliateUrl(se.link))}" data-start="${esc(seanceStart(se))}" target="_blank" rel="noopener sponsored">להזמנת כרטיסים ›</a>` : '');
@@ -3765,7 +3800,9 @@ function loadEndedShows(liveShows) {
     .map(([, a]) => a.show);
   const ended = applyFeedOverrides(normalizeShows(raw));
   assignShowUrls(ended);
-  return ended;
+  // מופע חי עם אותו שם ואותה כתובת (מזהה חדש בפיד): העמוד החי נשאר, "הסתיים" לא דורס אותו
+  const liveUrls = new Set(liveShows.map(x => x._url));
+  return ended.filter(s => !liveUrls.has(s._url));
 }
 // מופע שהסתיים בלי תוכן ייחודי, כשאותה הפקה עדיין בלוח במועדים אחרים (למשל אותה הצגה בתיאטרון אחר):
 // עמוד "הסתיים" שמפנה להפקות החיות, ל-90 יום. כל השאר מקבלים הפניה לקטגוריה.
@@ -3863,7 +3900,8 @@ function buildShow(show) {
   const aiLede = sold
     ? `המופע ${escText(show.name)}${leadVenue ? ` מתקיים ב${leadVenue}` : ''}${leadCity ? `, ${leadCity}` : ''}. הכרטיסים למופע אזלו כרגע.`
     : `המופע ${escText(show.name)} יתקיים${leadDate ? ` בתאריך ${leadDate}` : ''}${leadTime ? ` בשעה ${leadTime}` : ''}${leadVenue ? ` ב${leadVenue}` : ''}${leadCity ? `, ${leadCity}` : ''}. כרטיסים זמינים להזמנה באתר${leadPrice ? ` החל ממחיר של ${leadPrice}` : ''}.`;
-  const metaDesc = showMetaDesc(show, aiLede);
+  const seo = SHOW_SEO[String(show.id)];
+  const metaDesc = seo ? clipDesc(unent(stripTags(aiLede))) : showMetaDesc(show, aiLede);
 
 
   // סיכום לוח ההופעות (מחושב מהפיד, תמיד עדכני): מספר הופעות, ערים וטווח תאריכים
@@ -3906,6 +3944,7 @@ function buildShow(show) {
       <h2>על המופע</h2>
       <div class="rte">${safeHtml(show.description)}</div>
       ${showGuidesBlock(show)}
+      ${crossLinkBlock(show)}
     </section>
 
     <aside class="show-aside">
@@ -3939,7 +3978,7 @@ ${cityMoreSection(show)}
 </article>`;
 
   const html = page({
-    title: `${show.name} | כרטיסים להופעות ${CUR_YEAR}`,
+    title: seo ? seo.title(String(se0.date || show.dateFrom || CUR_YEAR).slice(0, 4)) : `${show.name} | כרטיסים להופעות ${CUR_YEAR}`,
     description: metaDesc,
     canonical,
     head: eventSchema(show) +
